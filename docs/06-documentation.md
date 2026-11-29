@@ -93,6 +93,14 @@ Le point coloré devant le nom indique l'état d'exécution :
 
 Plusieurs projets peuvent tourner en même temps. Si deux projets veulent le même port, l'étape **Lancement** passe en échec avec un message qui le dit.
 
+## Dossiers d'un projet (v0.2)
+
+Le détail d'un projet affiche deux lignes :
+- **Emplacement** : où le projet est (ou sera) cloné. Avant le premier lancement, **Emplacement…** permet de choisir un autre dossier : un dossier vide ou inexistant, ou un clone existant de ce même dépôt, qui est alors réutilisé. Déplacer un projet déjà cloné n'est pas pris en charge.
+- **Lancé depuis** : le dossier du projet où la détection, l'installation et le lancement ont lieu. Par défaut, c'est la racine. **Changer…** permet de choisir un sous-dossier, par exemple `frontend/` dans un dépôt qui contient plusieurs applications. Le plan de lancement est alors redemandé. La vérification et la mise à jour Git portent toujours sur tout le dépôt.
+
+Le dépôt **RepoLaunch** lui-même apparaît avec la mention « Cette application ». Son bouton **Lancer** est grisé, car il ne peut pas se relancer lui-même ; la vérification et la mise à jour restent disponibles.
+
 ## Vérifier et mettre à jour
 
 - La vérification de tous les projets clonés se fait **au démarrage** de l'application et via **⟳ Vérifier les mises à jour**. Le bouton **Vérifier** d'un projet ne vérifie que celui-ci.

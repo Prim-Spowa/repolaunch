@@ -8,17 +8,17 @@
   "private": true,
   "main": "dist/electron/main.cjs",
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "postinstall": "npm --prefix ui install",
+    "postinstall": "node scripts/npm-ui.mjs install",
     "build:electron": "node scripts/build-electron.mjs",
-    "build:ui": "npm --prefix ui run build",
+    "build:ui": "node scripts/npm-ui.mjs run build",
     "build": "npm run build:ui && npm run build:electron",
     "dev": "node scripts/dev.mjs",
     "start": "npm run build && electron .",
     "test": "vitest run",
-    "test:ui": "npm --prefix ui test -- --watch=false",
+    "test:ui": "node scripts/npm-ui.mjs test -- --watch=false",
     "test:all": "npm test && npm run test:ui",
     "coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit",

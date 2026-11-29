@@ -251,7 +251,7 @@ npm run typecheck
 
 `test/fixtures.ts` reproduit la structure des 10 dépôts réels. Ajoute une fixture pour chaque nouveau type de projet.
 
-**Démo de l'interface sans Electron :** `npm --prefix ui start`, puis ouvre `http://localhost:4200`. Ajoute `#plan`, `#installation` ou `#connexion` à l'URL pour voir les boîtes de dialogue.
+**Démo de l'interface sans Electron :** `cd ui` puis `npm start`, puis ouvre `http://localhost:4200`. Ajoute `#plan`, `#installation` ou `#connexion` à l'URL pour voir les boîtes de dialogue.
 
 **Test de fumée de l'application réelle :** `npm start`. Sous Linux, utilise `xvfb-run` et `--no-sandbox`. L'interface se pilote via `--remote-debugging-port`.
 

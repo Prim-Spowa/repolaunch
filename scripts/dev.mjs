@@ -1,6 +1,7 @@
 // Mode développement : serveur Angular (rechargement à chaud) + Electron pointant dessus.
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
+import { assertNodeVersion, npmInUi } from './npm-ui.mjs';
 
 const DEV_URL = 'http://localhost:4200';
 const isWin = process.platform === 'win32';
@@ -19,7 +20,8 @@ function waitForServer(url, timeoutMs = 120_000) {
   });
 }
 
-const ui = run('npm', ['--prefix', 'ui', 'start', '--', '--port', '4200']);
+assertNodeVersion();
+const ui = npmInUi(['start', '--', '--port', '4200']);
 const buildMain = run('node', ['scripts/build-electron.mjs']);
 await new Promise((r) => buildMain.on('exit', r));
 await waitForServer(DEV_URL);

@@ -20,7 +20,7 @@ Elle signale aussi les projets **à jour** ou **en retard** sur GitHub, avec une
 ## Prérequis
 
 - Windows 10 (21H2+) ou 11, 64 bits.
-- Pour développer : Node.js ≥ 22 et Git.
+- Pour développer : **Node.js 24 LTS** (ou 22.22.3+ ; exigence d'Angular 22) et Git. Mise à jour : `winget install --id OpenJS.NodeJS.LTS -e`.
 - Une **GitHub App** personnelle (gratuite, 5 minutes). Voir [Créer la GitHub App](docs/06-documentation.md#créer-la-github-app).
 
 Les outils des projets (Git, Node.js LTS, Docker Desktop) sont installés par RepoLaunch via **winget**, après ta confirmation.

@@ -25,6 +25,11 @@ Elle signale aussi les projets **à jour** ou **en retard** sur GitHub, avec une
 
 Les outils des projets (Git, Node.js LTS, Docker Desktop) sont installés par RepoLaunch via **winget**, après ta confirmation.
 
+## Installation sous Windows (le plus simple)
+
+Double-clique sur **`installer.cmd`** : il met Node.js à jour si besoin (winget), installe les dépendances et compile.
+Le déroulé est enregistré dans `installer.log`. Ensuite, double-clique sur **`lancer.cmd`**.
+
 ## Installation et lancement (développement)
 
 ```powershell

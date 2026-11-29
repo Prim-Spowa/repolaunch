@@ -3,6 +3,7 @@ import type { PlanView, PrereqRequirement } from '../../../shared/types';
 
 export interface PackageJson {
   name?: string;
+  productName?: string;
   bin?: string | Record<string, string>;
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;

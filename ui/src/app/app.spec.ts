@@ -26,7 +26,7 @@ describe('App', () => {
   it('affiche la liste des projets avec type et statut (US-07, US-08)', async () => {
     const { el } = await render();
     const cards = el.querySelectorAll('.project-card');
-    expect(cards.length).toBe(8);
+    expect(cards.length).toBe(9);
     const vox = el.querySelector('[data-testid="project-Voxtrait"]')!;
     expect(vox.textContent).toContain('Web Node + Docker (Next.js)');
     expect(vox.textContent).toContain('En retard de 2 commits');
@@ -43,6 +43,30 @@ describe('App', () => {
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="console"]')!.textContent).toContain('ffprobe');
+  });
+
+  it('grise Lancer pour RepoLaunch lui-même (US-43)', async () => {
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/RepoLaunch');
+    fixture.detectChanges();
+    const btn = el.querySelector<HTMLButtonElement>('[data-testid="launch"]')!;
+    expect(btn.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="self-note"]')!.textContent).toContain('RepoLaunch lui-même');
+    expect(el.querySelector('[data-testid="project-RepoLaunch"]')!.textContent).toContain('Cette application');
+  });
+
+  it('affiche les dossiers et change le sous-dossier de lancement (US-41, US-42)', async () => {
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/PRAtlas');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="pick-clone"]')).not.toBeNull(); // non cloné : emplacement modifiable
+    store.select('Prim-Spowa/mcp-gen');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="folders"]')!.textContent).toContain('racine du projet');
+    el.querySelector<HTMLButtonElement>('[data-testid="pick-workdir"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="folders"]')!.textContent).toContain('frontend');
   });
 
   it('affiche l’écran de connexion puis le code GitHub (US-01)', async () => {

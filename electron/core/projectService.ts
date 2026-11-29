@@ -1,11 +1,13 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { CustomCommands, ProjectStatus, ProjectView, RepoSummary, RunState } from '../../shared/types';
 import { AppError } from './errors';
 import type { GitHubClient } from './github/githubClient';
+import { sameRepoUrl, type GitRunner } from './git/gitRunner';
+import { isSelfProject, isSelfRepoName } from './selfGuard';
 import { loadProjectContext } from './recipes/context';
 import { detectedTypeLabel } from './recipes/registry';
-import type { LaunchPipeline } from './runner/launchPipeline';
+import { clonePath, isInside, type LaunchPipeline } from './runner/launchPipeline';
 import type { ProcessManager } from './runner/processManager';
 import type { UpdateChecker } from './status/updateChecker';
 import { newsSince } from './status/updateChecker';
@@ -18,6 +20,7 @@ export interface Notifier {
 
 export interface ProjectServiceDeps {
   github: Pick<GitHubClient, 'listRepos'>;
+  git: Pick<GitRunner, 'run'>;
   projects: ProjectStore;
   settings: SettingsStore;
   pm: ProcessManager;
@@ -83,10 +86,13 @@ export class ProjectService {
     return this.repos.map((repo) => {
       const state = states[repo.id] ?? {};
       const localPath = this.localPathOf(repo, state.localPath, cloneDir);
+      const workdir = state.workdir ?? '';
       let detectedType: string | null = null;
+      let isSelf = isSelfRepoName(repo.name);
       if (localPath) {
         try {
-          detectedType = detectedTypeLabel(loadProjectContext(localPath, repo.name), state.custom);
+          isSelf ||= isSelfProject(loadProjectContext(localPath, repo.name));
+          detectedType = detectedTypeLabel(loadProjectContext(join(localPath, workdir), repo.name), state.custom);
         } catch {
           detectedType = null;
         }
@@ -99,6 +105,9 @@ export class ProjectService {
         runState: this.runStateOf(repo.id),
         status: localPath ? (this.statuses.get(repo.id) ?? null) : null,
         hasCustomCommands: !!state.custom,
+        targetPath: localPath ?? safeClonePath(cloneDir, repo, state.localPath),
+        workdir,
+        isSelf,
       };
     });
   }
@@ -183,6 +192,58 @@ export class ProjectService {
     await this.d.projects.patch(projectId, { custom: undefined, planHash: undefined });
   }
 
+  /**
+   * Emplacement du clone (US-41), avant le premier lancement : dossier absent ou vide, ou clone
+   * existant de ce même dépôt (réutilisé tel quel). Déplacer un clone existant est hors périmètre.
+   */
+  async setClonePath(projectId: string, dir: string): Promise<void> {
+    const repo = this.repo(projectId);
+    if (typeof dir !== 'string' || !isAbsolute(dir)) throw new AppError('INVALID_INPUT', "L'emplacement doit être un chemin absolu.");
+    const view = (await this.list()).find((p) => p.id === projectId)!;
+    if (view.cloned && resolve(view.localPath!) !== resolve(dir)) {
+      throw new AppError('INVALID_INPUT', `Ce projet est déjà cloné dans ${view.localPath}. Déplacer un clone existant n'est pas pris en charge.`);
+    }
+    if (existsSync(dir)) {
+      if (!statSync(dir).isDirectory()) throw new AppError('INVALID_INPUT', "L'emplacement choisi n'est pas un dossier.");
+      if (existsSync(join(dir, '.git'))) {
+        const remote = (await this.d.git.run(['remote', 'get-url', 'origin'], dir).catch(() => ({ stdout: '' }))).stdout.trim();
+        if (!sameRepoUrl(remote, repo.cloneUrl)) {
+          throw new AppError('CLONE_CONFLICT', `Ce dossier contient un autre dépôt${remote ? ` (${remote})` : ''}.`);
+        }
+      } else if (readdirSync(dir).length > 0) {
+        throw new AppError('CLONE_CONFLICT', "Ce dossier n'est pas vide. Choisis un dossier vide, inexistant, ou un clone existant de ce dépôt.");
+      }
+    }
+    await this.d.projects.patch(projectId, { localPath: dir, planHash: undefined });
+  }
+
+  /** Sous-dossier de lancement (US-42) : doit exister dans le clone ; mémorisé en relatif. */
+  async setWorkdir(projectId: string, dir: string): Promise<string> {
+    const localPath = await this.requireLocalPath(projectId);
+    if (typeof dir !== 'string' || !isAbsolute(dir) || !existsSync(dir) || !statSync(dir).isDirectory()) {
+      throw new AppError('INVALID_INPUT', 'Choisis un dossier existant du projet.');
+    }
+    // Résolution des liens symboliques / jonctions : impossible de sortir du projet.
+    const root = realpathSync(localPath);
+    const target = realpathSync(dir);
+    if (!isInside(root, target)) throw new AppError('INVALID_INPUT', 'Le dossier de lancement doit se trouver dans le projet.');
+    const rel = relative(root, target);
+    await this.d.projects.patch(projectId, { workdir: rel || undefined, planHash: undefined });
+    return rel;
+  }
+
+  async resetWorkdir(projectId: string): Promise<void> {
+    this.repo(projectId);
+    await this.d.projects.patch(projectId, { workdir: undefined, planHash: undefined });
+  }
+
+  /** Dossiers proposés par défaut dans les sélecteurs de l'UI. */
+  async pathsOf(projectId: string): Promise<{ targetPath: string; localPath: string | null; runDir: string | null }> {
+    const view = (await this.list()).find((p) => p.id === projectId);
+    if (!view) throw new AppError('NOT_FOUND', 'Projet introuvable : actualise la liste.');
+    return { targetPath: view.targetPath, localPath: view.localPath, runDir: view.localPath ? join(view.localPath, view.workdir) : null };
+  }
+
   repo(projectId: string): RepoSummary {
     const repo = this.repos.find((r) => r.id === projectId);
     if (!repo) throw new AppError('NOT_FOUND', 'Projet introuvable : actualise la liste.');
@@ -212,5 +273,14 @@ export class ProjectService {
     if (!view) throw new AppError('NOT_FOUND', 'Projet introuvable : actualise la liste.');
     if (!view.localPath) throw new AppError('NOT_FOUND', "Ce projet n'est pas encore cloné.");
     return view.localPath;
+  }
+}
+
+/** Chemin de clone prévu ; ne lève pas d'erreur pour l'affichage (nom de dépôt invalide). */
+function safeClonePath(cloneDir: string, repo: RepoSummary, remembered?: string): string {
+  try {
+    return clonePath(cloneDir, repo, remembered);
+  } catch {
+    return join(cloneDir, repo.name);
   }
 }

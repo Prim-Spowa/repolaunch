@@ -23,7 +23,8 @@ export type AppErrorCode =
   | 'INVALID_INPUT'
   | 'ALREADY_RUNNING'
   | 'CANCELLED'
-  | 'NOT_FOUND';
+  | 'NOT_FOUND'
+  | 'SELF_LAUNCH';
 
 export class AppError extends Error {
   constructor(

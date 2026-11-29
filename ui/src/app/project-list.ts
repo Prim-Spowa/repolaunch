@@ -34,6 +34,9 @@ import { AppStore } from './core/app-store';
             @if (p.archived) {
               <span class="tag">Archivé</span>
             }
+            @if (p.isSelf) {
+              <span class="tag">Cette application</span>
+            }
           </div>
           @if (p.description) {
             <div class="card-desc">{{ p.description }}</div>

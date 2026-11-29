@@ -20,16 +20,19 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
             <h1>{{ p.name }}</h1>
             <div class="muted small">
               {{ p.owner }} · {{ p.defaultBranch }}
-              @if (p.localPath) {
-                · <span class="mono">{{ p.localPath }}</span>
-              }
             </div>
           </div>
           <div class="row">
             @if (busy()) {
               <button class="btn btn-danger" data-testid="stop" (click)="store.stop(p.id)">■ Stop</button>
             } @else {
-              <button class="btn btn-primary" data-testid="launch" (click)="store.launch(p.id)">▶ Lancer</button>
+              <button
+                class="btn btn-primary"
+                data-testid="launch"
+                [disabled]="p.isSelf"
+                [title]="p.isSelf ? selfMessage : ''"
+                (click)="store.launch(p.id)"
+              >▶ Lancer</button>
             }
           </div>
         </header>
@@ -52,6 +55,32 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
           <button class="btn btn-sm" (click)="store.openCustom(p.id)">{{ p.hasCustomCommands ? 'Mes commandes ✎' : 'Commandes…' }}</button>
           <button class="btn btn-sm btn-ghost" (click)="store.openExternal(p.htmlUrl)">GitHub ↗</button>
         </div>
+        @if (p.isSelf) {
+          <p class="note small" data-testid="self-note">{{ selfMessage }} La vérification et la mise à jour restent possibles.</p>
+        }
+
+        <div class="folders" data-testid="folders">
+          <div class="folder-row">
+            <span class="folder-label">Emplacement</span>
+            <span class="mono path-inline" [title]="p.targetPath">{{ p.targetPath }}</span>
+            @if (!p.cloned) {
+              <button class="btn btn-sm btn-ghost" data-testid="pick-clone" (click)="store.pickClonePath(p.id)">Emplacement…</button>
+            }
+          </div>
+          <div class="folder-row">
+            <span class="folder-label">Lancé depuis</span>
+            <span class="mono path-inline">{{ p.workdir ? p.workdir : 'racine du projet' }}</span>
+            @if (p.cloned) {
+              <button class="btn btn-sm btn-ghost" data-testid="pick-workdir" (click)="store.pickWorkdir(p.id)">Changer…</button>
+              @if (p.workdir) {
+                <button class="btn btn-sm btn-ghost" (click)="store.resetWorkdir(p.id)">Racine</button>
+              }
+            } @else {
+              <span class="muted small">(choix possible après le premier lancement)</span>
+            }
+          </div>
+        </div>
+
         @if (p.status?.error) {
           <p class="warn-text small">{{ p.status?.error }}</p>
         }
@@ -95,6 +124,7 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
 export class ProjectDetail {
   protected readonly store = inject(AppStore);
   protected readonly icon = STEP_ICON;
+  protected readonly selfMessage = "C'est RepoLaunch lui-même : l'application est déjà en cours d'utilisation, elle ne peut pas se relancer.";
   protected readonly describeStatus = describeStatus;
   protected readonly statusTone = statusTone;
   protected readonly runStateLabel = runStateLabel;

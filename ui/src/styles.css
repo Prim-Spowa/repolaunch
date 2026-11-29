@@ -117,6 +117,11 @@ rl-project-detail > .detail { flex: 1; }
 .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .detail-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 
+.folders { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: 12.5px; }
+.folder-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.folder-label { color: var(--muted); width: 92px; flex: none; }
+.path-inline { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
 .step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line); font-size: 12.5px; }
 .step-icon { width: 16px; text-align: center; font-weight: 700; color: var(--muted); }

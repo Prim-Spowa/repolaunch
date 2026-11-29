@@ -13,7 +13,7 @@ export interface HandlerDeps {
   pm: ProcessManager;
   settings: SettingsStore;
   prompts: PromptBroker;
-  pickFolder(): Promise<string | null>;
+  pickFolder(opts?: { title?: string; defaultPath?: string }): Promise<string | null>;
   openExternal(url: string): void;
   /** Appelé après une connexion ou une actualisation, pour relancer liste + vérification. */
   onSettingsChanged?(s: Settings): void;
@@ -51,6 +51,24 @@ export function createHandlers(d: HandlerDeps): Record<InvokeChannel, Handler> {
     'projects.getCustom': (id) => d.projects.getCustom(str(id, 'Projet')),
     'projects.setCustom': (id, custom) => d.projects.setCustom(str(id, 'Projet'), custom as CustomCommands),
     'projects.clearCustom': (id) => d.projects.clearCustom(str(id, 'Projet')),
+    'projects.pickClonePath': async (id) => {
+      const projectId = str(id, 'Projet');
+      const { targetPath } = await d.projects.pathsOf(projectId);
+      const dir = await d.pickFolder({ title: 'Emplacement du clone', defaultPath: targetPath });
+      if (!dir) return false;
+      await d.projects.setClonePath(projectId, dir);
+      return true;
+    },
+    'projects.pickWorkdir': async (id) => {
+      const projectId = str(id, 'Projet');
+      const { runDir } = await d.projects.pathsOf(projectId);
+      if (!runDir) throw new AppError('NOT_FOUND', "Ce projet n'est pas encore cloné : lance-le une première fois.");
+      const dir = await d.pickFolder({ title: 'Dossier depuis lequel le projet est lancé', defaultPath: runDir });
+      if (!dir) return false;
+      await d.projects.setWorkdir(projectId, dir);
+      return true;
+    },
+    'projects.resetWorkdir': (id) => d.projects.resetWorkdir(str(id, 'Projet')),
 
     'settings.get': () => d.settings.get(),
     'settings.setCloneDir': (dir) => d.settings.setCloneDir(str(dir, 'Dossier')),

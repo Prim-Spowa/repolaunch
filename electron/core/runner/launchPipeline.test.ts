@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { LaunchProgress, PrereqStatus, RepoSummary, RunState } from '../../../shared/types';
@@ -9,7 +9,7 @@ import { NodeCommandExecutor } from '../exec';
 import { GitRunner } from '../git/gitRunner';
 import { ProjectStore } from '../store/projectStore';
 import { SettingsStore } from '../store/settingsStore';
-import { LaunchPipeline, clonePath, type LaunchUi } from './launchPipeline';
+import { LaunchPipeline, clonePath, runDirOf, type LaunchUi } from './launchPipeline';
 import { ProcessManager } from './processManager';
 
 const node = JSON.stringify(process.execPath);
@@ -280,3 +280,58 @@ describe('LaunchPipeline — projet non supporté et commandes personnalisées (
   });
 });
 
+
+describe('LaunchPipeline — garde-fou RepoLaunch (US-43)', () => {
+  it('refuse de lancer un dépôt nommé RepoLaunch, sans le cloner', async () => {
+    const { repo, root } = await publishFixture('FlakeRadar');
+    const h = await harness(root, { fakeShell: true });
+    await expect(h.pipeline.launch({ ...repo, name: 'RepoLaunch', id: 'Prim-Spowa/RepoLaunch' })).rejects.toMatchObject({ code: 'SELF_LAUNCH' });
+    expect(existsSync(join(root, 'projets', 'RepoLaunch'))).toBe(false);
+  });
+
+  it('refuse un dépôt renommé qui contient RepoLaunch, avant toute commande', async () => {
+    const { repo, root } = await publishFixture('FlakeRadar');
+    const h = await harness(root, { fakeShell: true });
+    const dir = join(root, 'projets', 'FlakeRadar');
+    git(root, 'clone', repo.cloneUrl, dir);
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: 'repolaunch', productName: 'RepoLaunch', bin: { x: 'a.js' } }));
+    await expect(h.pipeline.launch(repo)).rejects.toMatchObject({ code: 'SELF_LAUNCH' });
+    expect(h.commands).toEqual([]);
+    expect(lastSteps(h)).toContain('detect:failed');
+  });
+});
+
+describe('LaunchPipeline — sous-dossier de lancement (US-42)', () => {
+  it('détecte, prépare et lance dans le sous-dossier', async () => {
+    const { repo, root } = await publishFixture('Inconnu');
+    const h = await harness(root, { fakeShell: true });
+    const dir = join(root, 'projets', 'Inconnu');
+    git(root, 'clone', repo.cloneUrl, dir);
+    await mkdir(join(dir, 'outil'));
+    await writeFile(join(dir, 'outil', 'package.json'), JSON.stringify({ name: 'outil', bin: { outil: 'cli.js' }, scripts: { build: 'tsc' } }));
+    await h.projects.patch(repo.id, { workdir: 'outil' });
+    await h.pipeline.launch(repo);
+    expect(h.commands).toEqual(['npm install', 'npm run build']);
+    expect(h.terminals[0]!.cwd).toBe(join(dir, 'outil'));
+    expect(h.progress.at(-1)!.steps[2]!.label).toBe('Type détecté : CLI Node');
+  });
+
+  it('signale un sous-dossier disparu', async () => {
+    const { repo, root } = await publishFixture('FlakeRadar');
+    const h = await harness(root, { fakeShell: true });
+    await h.projects.patch(repo.id, { workdir: 'supprime' });
+    await expect(h.pipeline.launch(repo)).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('supprime') });
+  });
+
+  it('runDirOf refuse de sortir du projet (.., lien symbolique)', async () => {
+    const root = await tempDir();
+    const proj = join(root, 'p');
+    await mkdir(join(proj, 'a'), { recursive: true });
+    await mkdir(join(root, 'dehors'));
+    expect(runDirOf(proj, 'a')).toBe(join(proj, 'a'));
+    expect(runDirOf(proj, undefined)).toBe(proj);
+    expect(() => runDirOf(proj, '../dehors')).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }));
+    await symlink(join(root, 'dehors'), join(proj, 'lien'));
+    expect(() => runDirOf(proj, 'lien')).toThrowError(expect.objectContaining({ code: 'INVALID_INPUT' }));
+  });
+});

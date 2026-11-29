@@ -13,6 +13,8 @@ export interface ProjectState {
   lastRemoteSha?: string;
   /** Commandes personnalisées (US-34). */
   custom?: CustomCommands;
+  /** Sous-dossier de lancement, relatif au clone (US-42). Absent = racine. */
+  workdir?: string;
 }
 
 interface ProjectsFile {

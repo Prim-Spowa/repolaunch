@@ -36,6 +36,9 @@ export function createMockApi(): RepoLaunchApi {
     runState: 'stopped',
     status: null,
     hasCustomCommands: false,
+    targetPath: `C:\\Users\\ali\\RepoLaunch\\projets\\${name}`,
+    workdir: '',
+    isSelf: false,
     ...extra,
   });
   const projects: ProjectView[] = [
@@ -46,6 +49,7 @@ export function createMockApi(): RepoLaunchApi {
     p('specreview', { description: 'Relecture de spécifications', cloned: true, localPath: 'C:\\y', detectedType: 'CLI Node', status: status(['diverged'], 1, 2) }),
     p('agentgate', { description: 'GitHub Action de contrôle des agents' }),
     p('Portfolio', { private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
+    p('RepoLaunch', { description: 'Cette application', isSelf: true, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
     p('PixTech', { language: 'C#', description: 'Jeu 2D Unity', pushedAt: '2022-04-06T20:54:20Z', cloned: true, localPath: 'C:\\z', detectedType: 'Unity 2020.3.32f1', status: status(['upToDate']) }),
   ];
   let auth: AuthState = { state: 'signedIn', login: 'Prim-Spowa', name: 'Ali Guicheri', avatarUrl: null };
@@ -164,6 +168,16 @@ export function createMockApi(): RepoLaunchApi {
       getCustom: async (id) => custom[id] ?? null,
       setCustom: async (id, c) => (custom[id] = c),
       clearCustom: async (id) => void delete custom[id],
+      pickClonePath: async () => false,
+      pickWorkdir: async (id) => {
+        const proj = projects.find((x) => x.id === id);
+        if (proj) proj.workdir = 'frontend';
+        return true;
+      },
+      resetWorkdir: async (id) => {
+        const proj = projects.find((x) => x.id === id);
+        if (proj) proj.workdir = '';
+      },
     },
     settings: {
       get: () => ok(settings),

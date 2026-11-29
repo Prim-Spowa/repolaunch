@@ -1,6 +1,6 @@
 import { copyFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { LaunchProgress, LogLine, PlanView, PrereqRequirement, PrereqStatus, RepoSummary, RunState, StepView } from '../../../shared/types';
 import { AppError } from '../errors';
 import type { GitRunner } from '../git/gitRunner';
@@ -11,6 +11,7 @@ import { resolvePlan } from '../recipes/registry';
 import { planHash, toPlanView, type Plan, type PlanStep } from '../recipes/types';
 import type { ProjectStore } from '../store/projectStore';
 import type { SettingsStore } from '../store/settingsStore';
+import { assertNotSelf, isSelfRepoName, SELF_LAUNCH_MESSAGE } from '../selfGuard';
 import { detectLocalUrl, detectPortConflict } from './logs';
 import type { ExitEvent, ProcessManager } from './processManager';
 import type { TerminalLauncher } from './terminal';
@@ -38,6 +39,32 @@ export interface PipelineDeps {
 }
 
 const PREP = 'préparation';
+
+/** Vrai si `child` est `root` ou se trouve dessous (chemins absolus normalisés). */
+export function isInside(root: string, child: string): boolean {
+  const rel = relative(resolve(root), resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+/**
+ * Dossier de lancement (US-42) : `<clone>/<workdir>`. Le sous-dossier doit exister et rester
+ * dans le clone (protection contre un `projects.json` modifié à la main).
+ */
+export function runDirOf(cloneDir: string, workdir: string | undefined): string {
+  if (!workdir) return cloneDir;
+  const runDir = resolve(cloneDir, workdir);
+  if (!isInside(cloneDir, runDir)) {
+    throw new AppError('INVALID_INPUT', 'Le dossier de lancement doit se trouver dans le projet.');
+  }
+  if (!existsSync(runDir) || !statSync(runDir).isDirectory()) {
+    throw new AppError('NOT_FOUND', `Le dossier de lancement « ${workdir} » n'existe plus dans le projet. Choisis-en un autre.`);
+  }
+  // Un lien symbolique (ou jonction Windows) ne doit pas faire sortir du projet.
+  if (!isInside(realpathSync(cloneDir), realpathSync(runDir))) {
+    throw new AppError('INVALID_INPUT', 'Le dossier de lancement doit se trouver dans le projet.');
+  }
+  return runDir;
+}
 
 /** Chemin du clone : celui mémorisé, sinon `<dossier de clonage>/<nom du dépôt>`. */
 export function clonePath(cloneDir: string, repo: RepoSummary, remembered?: string): string {
@@ -77,6 +104,8 @@ export class LaunchPipeline {
 
   async launch(repo: RepoSummary): Promise<void> {
     const id = repo.id;
+    // US-43 : RepoLaunch ne se relance jamais lui-même (avant même de cloner).
+    if (isSelfRepoName(repo.name)) throw new AppError('SELF_LAUNCH', SELF_LAUNCH_MESSAGE);
     if (this.active.has(id) || this.d.pm.hasServices(id)) {
       throw new AppError('ALREADY_RUNNING', 'Ce projet est déjà en cours.');
     }
@@ -125,7 +154,11 @@ export class LaunchPipeline {
 
       // 3. Détection + plan.
       begin('detect');
-      const plan = resolvePlan(loadProjectContext(dir, repo.name), state.custom);
+      const rootCtx = loadProjectContext(dir, repo.name);
+      assertNotSelf(repo.name, rootCtx);
+      const runDir = runDirOf(dir, state.workdir);
+      if (runDir !== dir) this.d.pm.system(id, PREP, `Lancement depuis le sous-dossier « ${state.workdir} ».`);
+      const plan = resolvePlan(runDir === dir ? rootCtx : loadProjectContext(runDir, repo.name), state.custom);
       if (!plan.supported) throw new AppError('UNSUPPORTED', plan.unsupportedReason ?? 'Type de projet non supporté.');
       current!.label = `Type détecté : ${plan.recipeLabel}`;
       end();
@@ -157,7 +190,7 @@ export class LaunchPipeline {
       for (const step of plan.steps) {
         this.throwIfStopped(id);
         begin(`step:${step.id}`);
-        const skipped = await this.runPlanStep(id, step, dir, env, state.setupDone === true);
+        const skipped = await this.runPlanStep(id, step, runDir, env, state.setupDone === true);
         end(skipped ? 'skipped' : 'done');
       }
 
@@ -166,7 +199,7 @@ export class LaunchPipeline {
       begin('launch');
       const launchStep = current!;
       end();
-      servicesStarted = this.startProcesses(id, plan, dir, env, (msg) => {
+      servicesStarted = this.startProcesses(id, plan, runDir, env, (msg) => {
         launchStep.state = 'failed';
         launchStep.error = msg;
         emit();

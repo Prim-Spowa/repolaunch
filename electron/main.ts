@@ -157,6 +157,7 @@ function bootstrap(): void {
   });
   projectService = new ProjectService({
     github,
+    git,
     projects,
     settings,
     pm,
@@ -203,9 +204,10 @@ function bootstrap(): void {
     pm,
     settings,
     prompts,
-    pickFolder: async () => {
+    pickFolder: async (opts) => {
       const res = await dialog.showOpenDialog(mainWindow!, {
-        title: 'Dossier de clonage des projets',
+        title: opts?.title ?? 'Dossier de clonage des projets',
+        defaultPath: opts?.defaultPath,
         properties: ['openDirectory', 'createDirectory'],
       });
       return res.canceled ? null : (res.filePaths[0] ?? null);

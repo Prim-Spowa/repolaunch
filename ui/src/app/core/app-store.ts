@@ -164,6 +164,31 @@ export class AppStore {
     this.logs.update((all) => ({ ...all, [id]: { ...all[id], [channel]: [] } }));
   }
 
+  // --- Dossiers par projet (US-41, US-42) ---------------------------------------------------
+
+  async pickClonePath(id: string): Promise<void> {
+    await this.run(async () => {
+      if (await this.api.projects.pickClonePath(id)) await this.reloadList();
+    });
+  }
+
+  async pickWorkdir(id: string): Promise<void> {
+    await this.run(async () => {
+      if (await this.api.projects.pickWorkdir(id)) await this.reloadList();
+    });
+  }
+
+  async resetWorkdir(id: string): Promise<void> {
+    await this.run(async () => {
+      await this.api.projects.resetWorkdir(id);
+      await this.reloadList();
+    });
+  }
+
+  private async reloadList(): Promise<void> {
+    this.setProjects(await this.api.projects.list());
+  }
+
   // --- Commandes personnalisées -------------------------------------------------------------
 
   async openCustom(projectId: string, reason: string | null = null): Promise<void> {

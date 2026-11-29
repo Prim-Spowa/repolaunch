@@ -36,6 +36,11 @@ export interface RepoLaunchApi {
     getCustom(id: string): Promise<CustomCommands | null>;
     setCustom(id: string, custom: CustomCommands): Promise<CustomCommands>;
     clearCustom(id: string): Promise<void>;
+    /** Choisit l'emplacement du clone (sélecteur de dossier) ; false si annulé. */
+    pickClonePath(id: string): Promise<boolean>;
+    /** Choisit le sous-dossier de lancement (sélecteur ouvert dans le projet) ; false si annulé. */
+    pickWorkdir(id: string): Promise<boolean>;
+    resetWorkdir(id: string): Promise<void>;
   };
   settings: {
     get(): Promise<Settings>;
@@ -82,6 +87,9 @@ export const INVOKE_CHANNELS = [
   'projects.getCustom',
   'projects.setCustom',
   'projects.clearCustom',
+  'projects.pickClonePath',
+  'projects.pickWorkdir',
+  'projects.resetWorkdir',
   'settings.get',
   'settings.setCloneDir',
   'settings.pickCloneDir',

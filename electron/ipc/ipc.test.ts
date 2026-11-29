@@ -85,6 +85,30 @@ describe('handlers IPC', () => {
     expect(await invokeSafely(undefined, [])).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
 
+  it('sélecteurs de dossiers par projet : annulé → false, choisi → enregistré', async () => {
+    const d = deps();
+    const setClonePath = vi.fn(async () => undefined);
+    const setWorkdir = vi.fn(async () => 'frontend');
+    Object.assign(d.projects, {
+      pathsOf: async () => ({ targetPath: '/p/A', localPath: '/p/A', runDir: '/p/A' }),
+      setClonePath,
+      setWorkdir,
+    });
+    let answer: string | null = null;
+    d.pickFolder = async (opts) => {
+      expect(opts?.defaultPath).toBe('/p/A');
+      return answer;
+    };
+    const h = createHandlers(d);
+    expect(await h['projects.pickClonePath']!('a/b')).toBe(false);
+    answer = '/d/A';
+    expect(await h['projects.pickClonePath']!('a/b')).toBe(true);
+    expect(setClonePath).toHaveBeenCalledWith('a/b', '/d/A');
+    answer = '/p/A/frontend';
+    expect(await h['projects.pickWorkdir']!('a/b')).toBe(true);
+    expect(setWorkdir).toHaveBeenCalledWith('a/b', '/p/A/frontend');
+  });
+
   it('route check vers checkOne et pickCloneDir annulé → null', async () => {
     const d = deps();
     const h = createHandlers(d);

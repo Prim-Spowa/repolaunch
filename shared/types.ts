@@ -49,6 +49,12 @@ export interface ProjectView extends RepoSummary {
   runState: RunState;
   status: ProjectStatus | null;
   hasCustomCommands: boolean;
+  /** Emplacement où le projet est (ou sera) cloné (US-41). */
+  targetPath: string;
+  /** Sous-dossier de lancement, relatif au clone ; '' = racine (US-42). */
+  workdir: string;
+  /** Vrai si ce dépôt est RepoLaunch lui-même : lancement interdit (US-43). */
+  isSelf: boolean;
 }
 
 export type StepState = 'pending' | 'running' | 'done' | 'skipped' | 'failed';

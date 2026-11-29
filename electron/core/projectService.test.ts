@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { AuthState, ProjectStatus, RepoSummary } from '../../shared/types';
 import { createRemoteWithCommit, git, pushCommit, tempDir } from '../../test/helpers';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { AuthController } from './auth/authController';
 import { AppError } from './errors';
 import { TokenService, type SecretStore } from './auth/tokenService';
@@ -29,6 +29,7 @@ async function service(repos: RepoSummary[], notificationsOn = true) {
   const pm = new ProcessManager();
   const svc = new ProjectService({
     github: { listRepos: async () => repos },
+    git: new GitRunner(new NodeCommandExecutor(), null),
     projects,
     settings,
     pm,
@@ -228,3 +229,95 @@ describe('AuthController (US-01)', () => {
   });
 });
 
+
+describe('garde-fou RepoLaunch (US-43)', () => {
+  it('signale RepoLaunch par son nom de dépôt', async () => {
+    const { svc } = await service([repo('RepoLaunch'), repo('FlakeRadar')]);
+    expect((await svc.list()).map((p) => [p.name, p.isSelf])).toEqual([
+      ['RepoLaunch', true],
+      ['FlakeRadar', false],
+    ]);
+  });
+
+  it('signale un dépôt renommé qui contient RepoLaunch', async () => {
+    const { svc, root } = await service([repo('mon-lanceur')]);
+    await cloned(root, 'mon-lanceur');
+    await writeFile(join(root, 'projets', 'mon-lanceur', 'package.json'), JSON.stringify({ name: 'repolaunch', productName: 'RepoLaunch' }));
+    expect((await svc.list())[0]!.isSelf).toBe(true);
+  });
+});
+
+describe('emplacement du clone (US-41)', () => {
+  it('propose le dossier commun puis mémorise un emplacement choisi (dossier inexistant)', async () => {
+    const { svc, root, projects } = await service([repo('Voxtrait')]);
+    expect((await svc.list())[0]!.targetPath).toBe(join(root, 'projets', 'Voxtrait'));
+    const target = join(root, 'D', 'Dev', 'Voxtrait');
+    await projects.patch('Prim-Spowa/Voxtrait', { planHash: 'h' });
+    await svc.setClonePath('Prim-Spowa/Voxtrait', target);
+    const v = (await svc.list())[0]!;
+    expect([v.targetPath, v.cloned]).toEqual([target, false]);
+    expect((await projects.get('Prim-Spowa/Voxtrait')).planHash).toBeUndefined();
+  });
+
+  it('accepte un dossier vide et un clone existant du même dépôt', async () => {
+    const r = await createRemoteWithCommit();
+    const { svc, root } = await service([repo('A', r.remote)]);
+    const empty = join(root, 'vide');
+    await mkdir(empty);
+    await expect(svc.setClonePath('Prim-Spowa/A', empty)).resolves.toBeUndefined();
+    const existing = join(root, 'existant');
+    git(root, 'clone', r.remote, existing);
+    await svc.setClonePath('Prim-Spowa/A', existing);
+    expect((await svc.list())[0]).toMatchObject({ cloned: true, localPath: existing });
+  });
+
+  it('refuse un dossier non vide étranger, un autre dépôt, un chemin relatif, un déplacement', async () => {
+    const r = await createRemoteWithCommit();
+    const other = await createRemoteWithCommit();
+    const { svc, root } = await service([repo('A', r.remote)]);
+    const full = join(root, 'plein');
+    await mkdir(full);
+    await writeFile(join(full, 'x.txt'), 'x');
+    await expect(svc.setClonePath('Prim-Spowa/A', full)).rejects.toMatchObject({ code: 'CLONE_CONFLICT' });
+    const foreign = join(root, 'autre');
+    git(root, 'clone', other.remote, foreign);
+    await expect(svc.setClonePath('Prim-Spowa/A', foreign)).rejects.toMatchObject({ code: 'CLONE_CONFLICT' });
+    await expect(svc.setClonePath('Prim-Spowa/A', 'relatif')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    git(root, 'clone', r.remote, join(root, 'projets', 'A'));
+    await expect(svc.setClonePath('Prim-Spowa/A', join(root, 'ailleurs'))).rejects.toMatchObject({ message: expect.stringContaining('déjà cloné') });
+  });
+});
+
+describe('sous-dossier de lancement (US-42)', () => {
+  it('mémorise le sous-dossier en relatif, détecte le type dedans, efface l’empreinte du plan', async () => {
+    const { svc, root, projects } = await service([repo('Mono')]);
+    await cloned(root, 'Mono');
+    const front = join(root, 'projets', 'Mono', 'frontend');
+    await mkdir(front);
+    await writeFile(join(front, 'package.json'), JSON.stringify({ name: 'front', scripts: { dev: 'vite' }, devDependencies: { vite: '^6' } }));
+    await projects.patch('Prim-Spowa/Mono', { planHash: 'h' });
+    expect(await svc.setWorkdir('Prim-Spowa/Mono', front)).toBe('frontend');
+    const v = (await svc.list())[0]!;
+    expect([v.workdir, v.detectedType]).toEqual(['frontend', 'Web Node (Vite)']);
+    expect((await projects.get('Prim-Spowa/Mono')).planHash).toBeUndefined();
+    await svc.resetWorkdir('Prim-Spowa/Mono');
+    expect((await svc.list())[0]!.workdir).toBe('');
+  });
+
+  it('refuse un dossier hors du projet, y compris via un lien symbolique', async () => {
+    const { svc, root } = await service([repo('Mono')]);
+    await cloned(root, 'Mono');
+    const outside = join(root, 'dehors');
+    await mkdir(outside);
+    await expect(svc.setWorkdir('Prim-Spowa/Mono', outside)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    const link = join(root, 'projets', 'Mono', 'lien');
+    await symlink(outside, link);
+    await expect(svc.setWorkdir('Prim-Spowa/Mono', link)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(svc.setWorkdir('Prim-Spowa/Mono', join(root, 'projets', 'Mono', 'absent'))).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
+  it('exige un projet cloné', async () => {
+    const { svc, root } = await service([repo('Mono')]);
+    await expect(svc.setWorkdir('Prim-Spowa/Mono', root)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

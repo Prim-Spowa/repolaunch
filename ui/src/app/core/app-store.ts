@@ -3,6 +3,7 @@ import type {
   AuthState,
   CustomCommands,
   LogLine,
+  PortfolioPreview,
   ProjectStatus,
   ProjectView,
   PromptRequest,
@@ -42,6 +43,8 @@ export class AppStore {
   /** Projet dont le formulaire de commandes personnalisées est ouvert. */
   readonly customFor = signal<{ projectId: string; reason: string | null; value: CustomCommands | null } | null>(null);
   readonly settingsOpen = signal(false);
+  readonly portfolioPreview = signal<PortfolioPreview | null>(null);
+  readonly portfolioBusy = signal(false);
 
   readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);
   readonly currentPrompt = computed(() => this.prompts()[0] ?? null);
@@ -187,6 +190,39 @@ export class AppStore {
 
   private async reloadList(): Promise<void> {
     this.setProjects(await this.api.projects.list());
+  }
+
+  // --- Portfolio (US-38 à US-40) -------------------------------------------------------------
+
+  async setInPortfolio(id: string, value: boolean): Promise<void> {
+    if (await this.run(() => this.api.projects.setInPortfolio(id, value))) this.patchProject(id, { inPortfolio: value });
+  }
+
+  async previewPortfolio(): Promise<void> {
+    this.portfolioBusy.set(true);
+    try {
+      this.portfolioPreview.set(await this.api.portfolio.preview());
+    } catch (err) {
+      this.handleError(err);
+    } finally {
+      this.portfolioBusy.set(false);
+    }
+  }
+
+  async writePortfolio(): Promise<void> {
+    await this.run(async () => {
+      const pv = await this.api.portfolio.write();
+      this.portfolioPreview.set(null);
+      const name = this.projects().find((p) => p.id === pv.portfolioRepo)?.name ?? pv.portfolioRepo;
+      this.toast('info', `${pv.file} mis à jour dans ${name}. Relis-le, puis commit et push du Portfolio.`);
+    });
+  }
+
+  async savePortfolioSettings(repo: string, file: string): Promise<boolean> {
+    return this.run(async () => {
+      this.settings.set(await this.api.settings.setPortfolio(repo, file));
+      await this.reloadList();
+    });
   }
 
   // --- Commandes personnalisées -------------------------------------------------------------

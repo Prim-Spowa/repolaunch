@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { AppStore } from './core/app-store';
 import { CustomDialog } from './custom-dialog';
+import { PortfolioDialog } from './portfolio-dialog';
 import { Login } from './login';
 import { ProjectDetail } from './project-detail';
 import { ProjectList } from './project-list';
@@ -10,7 +11,7 @@ import { SettingsPanel } from './settings-panel';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Login, ProjectList, ProjectDetail, PromptDialog, CustomDialog, SettingsPanel],
+  imports: [Login, ProjectList, ProjectDetail, PromptDialog, CustomDialog, SettingsPanel, PortfolioDialog],
   template: `
     @if (store.auth() === null) {
       <div class="boot"><span class="spinner"></span></div>
@@ -26,6 +27,9 @@ import { SettingsPanel } from './settings-panel';
             } @else {
               ⟳ Vérifier les mises à jour
             }
+          </button>
+          <button class="btn btn-sm" data-testid="update-portfolio" [disabled]="store.portfolioBusy()" (click)="store.previewPortfolio()">
+            ⇪ Mettre à jour le portfolio
           </button>
           <button class="btn btn-sm btn-ghost" [disabled]="store.loadingProjects()" (click)="store.loadProjects()">Actualiser la liste</button>
           <button class="btn btn-sm btn-ghost" (click)="store.settingsOpen.set(true)" aria-label="Paramètres">⚙ Paramètres</button>
@@ -48,6 +52,7 @@ import { SettingsPanel } from './settings-panel';
     <rl-prompt-dialog />
     <rl-custom-dialog />
     <rl-settings-panel />
+    <rl-portfolio-dialog />
 
     <div class="toasts" aria-live="polite">
       @for (t of store.toasts(); track t.id) {

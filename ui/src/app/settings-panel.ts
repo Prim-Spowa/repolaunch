@@ -33,6 +33,22 @@ import { AppStore } from './core/app-store';
               <button class="btn btn-sm" type="submit" [disabled]="clientId() === s.githubClientId">Enregistrer</button>
             </form>
             <button class="link" (click)="store.openExternal('https://github.com/settings/installations')">Gérer les dépôts autorisés ↗</button>
+
+            <h3>Portfolio</h3>
+            <form class="stack" (submit)="$event.preventDefault(); savePortfolio()">
+              <label class="small">Dépôt du portfolio
+                <select class="input" [value]="portfolioRepo()" (change)="portfolioRepoDraft.set($any($event.target).value)" aria-label="Dépôt du portfolio">
+                  <option value="">Automatique (dépôt nommé « Portfolio »)</option>
+                  @for (p of store.projects(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="small">Fichier des projets
+                <input class="input mono" placeholder="Automatique (src/data/projects.json…)" [value]="portfolioFile()" (input)="portfolioFileDraft.set($any($event.target).value)" />
+              </label>
+              <button class="btn btn-sm" type="submit">Enregistrer</button>
+            </form>
           }
 
           @if (signedIn(); as a) {
@@ -49,6 +65,19 @@ export class SettingsPanel {
   protected readonly store = inject(AppStore);
   protected readonly clientIdDraft = signal<string | null>(null);
   protected readonly clientId = computed(() => this.clientIdDraft() ?? this.store.settings()?.githubClientId ?? '');
+  protected readonly portfolioRepoDraft = signal<string | null>(null);
+  protected readonly portfolioFileDraft = signal<string | null>(null);
+  protected readonly portfolioRepo = computed(() => this.portfolioRepoDraft() ?? this.store.settings()?.portfolioRepo ?? '');
+  protected readonly portfolioFile = computed(() => this.portfolioFileDraft() ?? this.store.settings()?.portfolioFile ?? '');
+
+  protected async savePortfolio(): Promise<void> {
+    if (await this.store.savePortfolioSettings(this.portfolioRepo(), this.portfolioFile().trim())) {
+      this.portfolioRepoDraft.set(null);
+      this.portfolioFileDraft.set(null);
+      this.store.toast('info', 'Réglages du portfolio enregistrés.');
+    }
+  }
+
   protected readonly signedIn = computed(() => {
     const a = this.store.auth();
     return a?.state === 'signedIn' ? a : null;

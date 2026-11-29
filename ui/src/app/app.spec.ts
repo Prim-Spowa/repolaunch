@@ -31,7 +31,7 @@ describe('App', () => {
     expect(vox.textContent).toContain('Web Node + Docker (Next.js)');
     expect(vox.textContent).toContain('En retard de 2 commits');
     expect(el.querySelector('[data-testid="project-Portfolio"]')!.textContent).toContain('Privé');
-    expect(el.querySelector('[data-testid="project-Portfolio"]')!.textContent).toContain('Non cloné');
+    expect(el.querySelector('[data-testid="project-PRAtlas"]')!.textContent).toContain('Non cloné');
   });
 
   it('montre Stop pour un projet en cours et Mettre à jour s’il est en retard', async () => {
@@ -67,6 +67,41 @@ describe('App', () => {
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="folders"]')!.textContent).toContain('frontend');
+  });
+
+  it('coche un projet puis affiche l’aperçu du portfolio et écrit le fichier (US-38, US-39)', async () => {
+    let written = false;
+    api.portfolio.write = async () => {
+      written = true;
+      return { portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: ['FlakeRadar'], updated: [], removed: [], kept: [] };
+    };
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/FlakeRadar');
+    fixture.detectChanges();
+    el.querySelector<HTMLInputElement>('[data-testid="in-portfolio"] input')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="project-FlakeRadar"]')!.textContent).toContain('Portfolio');
+    el.querySelector<HTMLButtonElement>('[data-testid="update-portfolio"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const dialog = el.querySelector('[aria-label="Mise à jour du portfolio"]')!;
+    expect(dialog.textContent).toContain('+ mcp-gen');
+    expect(dialog.textContent).toContain('+ FlakeRadar');
+    expect(dialog.textContent).toContain('Exemple de projet');
+    el.querySelector<HTMLButtonElement>('[data-testid="write-portfolio"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(written).toBe(true);
+    expect(el.querySelector('[aria-label="Mise à jour du portfolio"]')).toBeNull();
+    expect(el.querySelector('.toast')!.textContent).toContain('commit et push');
+  });
+
+  it('pas de case à cocher sur le Portfolio lui-même', async () => {
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/Portfolio');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="in-portfolio"]')).toBeNull();
   });
 
   it('affiche l’écran de connexion puis le code GitHub (US-01)', async () => {

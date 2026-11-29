@@ -132,7 +132,7 @@ Alors le lancement s'arrête à la détection avec le même message
 - Le Portfolio n'est jamais commité ni poussé par RepoLaunch.
 - IPC : `portfolio.preview`, `portfolio.write`, `projects.setInPortfolio`.
 - UI : case dans le détail, bouton dans la barre du haut, boîte de dialogue d'aperçu, réglages dans les Paramètres.
-- **Bloquant : le format du fichier des projets du Portfolio** (emplacement, champs). Ali fournit le fichier, ou donne à RepoLaunch l'accès au dossier du clone du Portfolio.
+- Format confirmé le 30/11/2026 en lisant `D:\Portfolio` : `src/data/projects.json` est une liste `{ id, titre, description?, technologies?, lien?, categorie? }`, indentée par tabulations, avec des fins de ligne CRLF. Un test vérifie que la réécriture du fichier réel, sans changement, est identique à l'octet près.
 
 **Ordre :** ST-13 → ST-14 → ST-15.
 **DoD :** identique au MVP. Tests verts, typecheck, aucune régression des 182 tests existants, docs et `PROJET.md` à jour.

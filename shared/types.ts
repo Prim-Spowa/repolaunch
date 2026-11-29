@@ -20,6 +20,10 @@ export interface RepoSummary {
   htmlUrl: string;
   /** Date ISO du dernier push sur GitHub. */
   pushedAt: string | null;
+  /** Site du projet (champ « Website » du dépôt), s'il est renseigné. */
+  homepage: string | null;
+  /** Sujets (topics) du dépôt. */
+  topics: string[];
 }
 
 export type StatusFlag = 'upToDate' | 'behind' | 'ahead' | 'dirty' | 'diverged' | 'noUpstream';
@@ -55,6 +59,22 @@ export interface ProjectView extends RepoSummary {
   workdir: string;
   /** Vrai si ce dépôt est RepoLaunch lui-même : lancement interdit (US-43). */
   isSelf: boolean;
+  /** Coché « Afficher dans le portfolio » (US-38). */
+  inPortfolio: boolean;
+  /** Vrai si ce dépôt est le Portfolio lui-même (US-40). */
+  isPortfolio: boolean;
+}
+
+/** Aperçu d'une mise à jour du portfolio (US-39). */
+export interface PortfolioPreview {
+  portfolioRepo: string;
+  /** Chemin relatif du fichier des projets dans le dépôt Portfolio. */
+  file: string;
+  added: string[];
+  updated: { titre: string; fields: string[] }[];
+  removed: string[];
+  /** Entrées sans dépôt GitHub correspondant, laissées telles quelles. */
+  kept: string[];
 }
 
 export type StepState = 'pending' | 'running' | 'done' | 'skipped' | 'failed';
@@ -138,6 +158,10 @@ export interface Settings {
   notifications: boolean;
   /** Client ID de la GitHub App (donnée publique, pas un secret). */
   githubClientId: string;
+  /** Dépôt du portfolio (`owner/name`) ; '' = dépôt nommé « Portfolio » (US-40). */
+  portfolioRepo: string;
+  /** Fichier des projets, relatif au dépôt ; '' = détection automatique. */
+  portfolioFile: string;
 }
 
 export type AuthState =

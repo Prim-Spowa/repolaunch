@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import type { CustomCommands, ProjectStatus, ProjectView, RepoSummary, RunState } from '../../shared/types';
+import type { CustomCommands, PortfolioPreview, ProjectStatus, ProjectView, RepoSummary, RunState } from '../../shared/types';
+import { detectFormat, detectPortfolioFile, formatJson, mergePortfolio } from './portfolio/portfolio';
 import { AppError } from './errors';
 import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
@@ -82,7 +84,9 @@ export class ProjectService {
 
   async list(): Promise<ProjectView[]> {
     const states = await this.d.projects.all();
-    const { cloneDir } = await this.d.settings.get();
+    const settings = await this.d.settings.get();
+    const { cloneDir } = settings;
+    const portfolioId = this.portfolioRepoId(settings.portfolioRepo);
     return this.repos.map((repo) => {
       const state = states[repo.id] ?? {};
       const localPath = this.localPathOf(repo, state.localPath, cloneDir);
@@ -108,6 +112,8 @@ export class ProjectService {
         targetPath: localPath ?? safeClonePath(cloneDir, repo, state.localPath),
         workdir,
         isSelf,
+        inPortfolio: !!state.inPortfolio && repo.id !== portfolioId,
+        isPortfolio: repo.id === portfolioId,
       };
     });
   }
@@ -235,6 +241,78 @@ export class ProjectService {
   async resetWorkdir(projectId: string): Promise<void> {
     this.repo(projectId);
     await this.d.projects.patch(projectId, { workdir: undefined, planHash: undefined });
+  }
+
+  // --- Portfolio (US-38 à US-40) -------------------------------------------------------------
+
+  async setInPortfolio(projectId: string, value: boolean): Promise<void> {
+    this.repo(projectId);
+    await this.d.projects.patch(projectId, { inPortfolio: value === true ? true : undefined });
+  }
+
+  /** Aperçu de la mise à jour, sans rien écrire. */
+  async portfolioPreview(): Promise<PortfolioPreview> {
+    return (await this.preparePortfolio()).preview;
+  }
+
+  /**
+   * Réécrit le fichier des projets dans le clone local du Portfolio (écriture atomique, format
+   * d'origine conservé). Ne commite ni ne pousse : c'est à l'utilisateur de le faire.
+   */
+  async portfolioWrite(): Promise<PortfolioPreview> {
+    const { preview, path, content } = await this.preparePortfolio();
+    const tmp = `${path}.repolaunch.tmp`;
+    await writeFile(tmp, content, 'utf8');
+    await rename(tmp, path);
+    await this.checkOne(preview.portfolioRepo).catch(() => undefined); // badge « Modifications locales »
+    return preview;
+  }
+
+  private portfolioRepoId(configured: string): string | null {
+    if (configured) return this.repos.some((r) => r.id === configured) ? configured : null;
+    return this.repos.find((r) => r.name.toLowerCase() === 'portfolio')?.id ?? null;
+  }
+
+  private async preparePortfolio(): Promise<{ preview: PortfolioPreview; path: string; content: string }> {
+    const settings = await this.d.settings.get();
+    const portfolioId = this.portfolioRepoId(settings.portfolioRepo);
+    if (!portfolioId) {
+      throw new AppError('NOT_FOUND', 'Dépôt du portfolio introuvable : choisis-le dans les Paramètres (section Portfolio).');
+    }
+    const view = (await this.list()).find((p) => p.id === portfolioId)!;
+    if (!view.localPath) {
+      throw new AppError(
+        'NOT_FOUND',
+        `Le dépôt ${view.name} n'est pas cloné. Lance-le une première fois, ou choisis son emplacement s'il est déjà sur ton PC.`,
+      );
+    }
+    const rel = settings.portfolioFile || detectPortfolioFile(view.localPath);
+    if (!rel) {
+      throw new AppError('NOT_FOUND', `Fichier des projets introuvable dans ${view.name} : indique-le dans les Paramètres (ex. src/data/projects.json).`);
+    }
+    const path = resolve(view.localPath, rel);
+    if (!isInside(view.localPath, path)) throw new AppError('INVALID_INPUT', 'Le fichier des projets doit se trouver dans le dépôt du portfolio.');
+    let text: string;
+    try {
+      text = await readFile(path, 'utf8');
+    } catch {
+      throw new AppError('NOT_FOUND', `Le fichier ${rel} est introuvable dans ${view.name}.`);
+    }
+    let existing: unknown;
+    try {
+      existing = JSON.parse(text.replace(/^\uFEFF/, ''));
+    } catch {
+      throw new AppError('INVALID_INPUT', `Le fichier ${rel} n'est pas un JSON valide : il n'a pas été modifié.`);
+    }
+    const states = await this.d.projects.all();
+    const selected = this.repos.filter((r) => states[r.id]?.inPortfolio && r.id !== portfolioId);
+    const accountRepos = this.repos.filter((r) => r.id !== portfolioId);
+    const { entries, preview } = mergePortfolio(existing, selected, accountRepos);
+    return {
+      preview: { portfolioRepo: portfolioId, file: rel, ...preview },
+      path,
+      content: formatJson(entries, detectFormat(text)),
+    };
   }
 
   /** Dossiers proposés par défaut dans les sélecteurs de l'UI. */

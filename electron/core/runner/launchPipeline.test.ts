@@ -40,6 +40,8 @@ async function publishFixture(name: Parameters<typeof createFixture>[0]): Promis
       cloneUrl: remote,
       htmlUrl: '',
       pushedAt: null,
+      homepage: null,
+      topics: [],
     },
   };
 }

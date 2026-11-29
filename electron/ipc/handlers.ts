@@ -69,6 +69,12 @@ export function createHandlers(d: HandlerDeps): Record<InvokeChannel, Handler> {
       return true;
     },
     'projects.resetWorkdir': (id) => d.projects.resetWorkdir(str(id, 'Projet')),
+    'projects.setInPortfolio': (id, value) => {
+      if (typeof value !== 'boolean') throw new AppError('INVALID_INPUT', 'Valeur invalide.');
+      return d.projects.setInPortfolio(str(id, 'Projet'), value);
+    },
+    'portfolio.preview': () => d.projects.portfolioPreview(),
+    'portfolio.write': () => d.projects.portfolioWrite(),
 
     'settings.get': () => d.settings.get(),
     'settings.setCloneDir': (dir) => d.settings.setCloneDir(str(dir, 'Dossier')),
@@ -85,6 +91,9 @@ export function createHandlers(d: HandlerDeps): Record<InvokeChannel, Handler> {
       d.onSettingsChanged?.(s);
       return s;
     },
+
+    'settings.setPortfolio': (repo, file) =>
+      d.settings.setPortfolio(typeof repo === 'string' ? repo : '', typeof file === 'string' ? file : ''),
 
     'prompt.respond': async (id, accepted) => d.prompts.respond(str(id, 'Demande'), accepted === true),
     openExternal: async (url) => d.openExternal(str(url, 'URL')),

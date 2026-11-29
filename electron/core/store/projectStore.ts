@@ -15,6 +15,8 @@ export interface ProjectState {
   custom?: CustomCommands;
   /** Sous-dossier de lancement, relatif au clone (US-42). Absent = racine. */
   workdir?: string;
+  /** Afficher dans le portfolio (US-38). */
+  inPortfolio?: boolean;
 }
 
 interface ProjectsFile {

@@ -97,6 +97,11 @@ rl-project-detail > .detail { flex: 1; }
 .card-meta { display: flex; gap: 10px; color: var(--muted); font-size: 11.5px; }
 .card-bottom { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .tag { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.tag-accent { color: var(--accent); border-color: rgba(61, 220, 151, 0.35); }
+.stack { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.stack label { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.pv-add { color: var(--accent); }
+.pv-del { color: var(--danger); }
 .type { font-size: 11.5px; color: var(--blue); }
 
 .badge { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }

@@ -4,10 +4,10 @@ Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic l
 Signale les projets à jour / en retard.
 
 ## Étape en cours
-**v0.2 en cours** (spécification : docs/07-evolution-v0.2.md)
+**v0.2 livrée sur le PC d'Ali le 30/11/2026, recette à faire** (spécification : docs/07-evolution-v0.2.md)
 - ST-13 (garde-fou d'auto-lancement) et ST-14 (emplacement du clone, sous-dossier de lancement) : faits le 30/11/2026
-- ST-15 (bouton « Mettre à jour le portfolio ») : **bloqué**, en attente du format du fichier des projets du Portfolio
-  (dossier C:\Users\Ourda\RepoLaunch\projets\Portfolio à connecter, ou fichier à fournir)
+- ST-15 (bouton « Mettre à jour le portfolio ») : fait le 30/11/2026, d'après le format réel de
+  Prim-Spowa/Portfolio (src/data/projects.json : id, titre, description, technologies, lien, categorie ; tabulations, CRLF)
 
 v0.1.1 livrée et validée sur le PC d'Ali le 29/11/2026 (installer.cmd, Node 24)
 

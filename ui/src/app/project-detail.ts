@@ -59,6 +59,15 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
           <p class="note small" data-testid="self-note">{{ selfMessage }} La vérification et la mise à jour restent possibles.</p>
         }
 
+        @if (!p.isPortfolio) {
+          <label class="toggle small" data-testid="in-portfolio">
+            <input type="checkbox" [checked]="p.inPortfolio" (change)="store.setInPortfolio(p.id, $any($event.target).checked)" />
+            Afficher dans le portfolio
+          </label>
+        } @else {
+          <p class="muted small">Ce dépôt est ton portfolio : utilise « Mettre à jour le portfolio » dans la barre du haut.</p>
+        }
+
         <div class="folders" data-testid="folders">
           <div class="folder-row">
             <span class="folder-label">Emplacement</span>

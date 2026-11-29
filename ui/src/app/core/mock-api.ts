@@ -39,21 +39,25 @@ export function createMockApi(): RepoLaunchApi {
     targetPath: `C:\\Users\\ali\\RepoLaunch\\projets\\${name}`,
     workdir: '',
     isSelf: false,
+    inPortfolio: false,
+    isPortfolio: false,
+    homepage: null,
+    topics: [],
     ...extra,
   });
   const projects: ProjectView[] = [
     p('Voxtrait', { description: 'Site de doublage amateur (fandub)', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\Voxtrait', detectedType: 'Web Node + Docker (Next.js)', status: status(['behind'], 2), runState: 'running' }),
-    p('mcp-gen', { description: 'Générateur de serveurs MCP selon le besoin', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\mcp-gen', detectedType: 'CLI Node', status: status(['upToDate']) }),
+    p('mcp-gen', { inPortfolio: true, description: 'Générateur de serveurs MCP selon le besoin', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\mcp-gen', detectedType: 'CLI Node', status: status(['upToDate']) }),
     p('FlakeRadar', { description: 'Détecte les tests instables dans la CI', cloned: true, localPath: 'C:\\x', detectedType: 'CLI Node', status: status(['ahead', 'dirty'], 0, 1, true) }),
     p('PRAtlas', { description: 'Cartographie des pull requests' }),
     p('specreview', { description: 'Relecture de spécifications', cloned: true, localPath: 'C:\\y', detectedType: 'CLI Node', status: status(['diverged'], 1, 2) }),
     p('agentgate', { description: 'GitHub Action de contrôle des agents' }),
-    p('Portfolio', { private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
+    p('Portfolio', { isPortfolio: true, cloned: true, localPath: 'D:\\Portfolio', detectedType: 'Web Node (Astro)', private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
     p('RepoLaunch', { description: 'Cette application', isSelf: true, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
     p('PixTech', { language: 'C#', description: 'Jeu 2D Unity', pushedAt: '2022-04-06T20:54:20Z', cloned: true, localPath: 'C:\\z', detectedType: 'Unity 2020.3.32f1', status: status(['upToDate']) }),
   ];
   let auth: AuthState = { state: 'signedIn', login: 'Prim-Spowa', name: 'Ali Guicheri', avatarUrl: null };
-  let settings: Settings = { cloneDir: 'C:\\Users\\ali\\RepoLaunch\\projets', notifications: true, githubClientId: 'Iv23liDEMO' };
+  let settings: Settings = { cloneDir: 'C:\\Users\\ali\\RepoLaunch\\projets', notifications: true, githubClientId: 'Iv23liDEMO', portfolioRepo: '', portfolioFile: '' };
   const logs: Record<string, LogLine[]> = {
     'Prim-Spowa/Voxtrait': [
       { projectId: 'Prim-Spowa/Voxtrait', channel: 'préparation', stream: 'system', text: '> docker compose up -d --wait' },
@@ -174,10 +178,25 @@ export function createMockApi(): RepoLaunchApi {
         if (proj) proj.workdir = 'frontend';
         return true;
       },
+      setInPortfolio: async (id, value) => {
+        const proj = projects.find((x) => x.id === id);
+        if (proj) proj.inPortfolio = value;
+      },
       resetWorkdir: async (id) => {
         const proj = projects.find((x) => x.id === id);
         if (proj) proj.workdir = '';
       },
+    },
+    portfolio: {
+      preview: async () => ({
+        portfolioRepo: 'Prim-Spowa/Portfolio',
+        file: 'src/data/projects.json',
+        added: projects.filter((x) => x.inPortfolio).map((x) => x.name),
+        updated: [],
+        removed: [],
+        kept: ['Exemple de projet'],
+      }),
+      write: async () => ({ portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: [], updated: [], removed: [], kept: [] }),
     },
     settings: {
       get: () => ok(settings),
@@ -185,6 +204,7 @@ export function createMockApi(): RepoLaunchApi {
       pickCloneDir: async () => settings,
       setNotifications: async (n) => (settings = { ...settings, notifications: n }),
       setClientId: async (c) => (settings = { ...settings, githubClientId: c }),
+      setPortfolio: async (repo, file) => (settings = { ...settings, portfolioRepo: repo, portfolioFile: file }),
     },
     prompt: { respond: async () => undefined },
     openExternal: async (url) => void window.open(url, '_blank'),

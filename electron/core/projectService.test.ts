@@ -15,7 +15,7 @@ import { ProjectStore } from './store/projectStore';
 import { SettingsStore } from './store/settingsStore';
 
 function repo(name: string, cloneUrl = `https://github.com/Prim-Spowa/${name}.git`): RepoSummary {
-  return { id: `Prim-Spowa/${name}`, name, owner: 'Prim-Spowa', description: null, language: 'TypeScript', private: name === 'Portfolio', archived: false, fork: false, defaultBranch: 'main', cloneUrl, htmlUrl: '', pushedAt: null };
+  return { id: `Prim-Spowa/${name}`, name, owner: 'Prim-Spowa', description: null, language: 'TypeScript', private: name === 'Portfolio', archived: false, fork: false, defaultBranch: 'main', cloneUrl, htmlUrl: '', pushedAt: null, homepage: null, topics: [] };
 }
 
 async function service(repos: RepoSummary[], notificationsOn = true) {
@@ -39,7 +39,7 @@ async function service(repos: RepoSummary[], notificationsOn = true) {
     emitStatus: (id, s) => void statuses.push([id, s]),
   });
   await svc.refresh();
-  return { svc, root, projects, notes, statuses };
+  return { svc, root, projects, notes, statuses, settings };
 }
 
 /** Clone un « distant » dans le dossier de clonage, comme l'aurait fait RepoLaunch. */
@@ -321,3 +321,79 @@ describe('sous-dossier de lancement (US-42)', () => {
     await expect(svc.setWorkdir('Prim-Spowa/Mono', root)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
+
+describe('mise à jour du portfolio (US-38, US-39, US-40)', () => {
+  const REAL_FILE = '[\r\n\t{\r\n\t\t"id": "exemple-projet",\r\n\t\t"titre": "Exemple de projet",\r\n\t\t"technologies": ["Astro", "TypeScript"],\r\n\t\t"lien": "https://github.com/exemple/exemple-projet",\r\n\t\t"categorie": "OSS"\r\n\t}\r\n]\r\n';
+
+  async function withPortfolio() {
+    const r = await createRemoteWithCommit();
+    const ctx = await service([repo('Portfolio', r.remote), repo('FlakeRadar'), repo('Voxtrait')]);
+    const dir = join(ctx.root, 'projets', 'Portfolio');
+    git(ctx.root, 'clone', r.remote, dir);
+    await mkdir(join(dir, 'src', 'data'), { recursive: true });
+    await writeFile(join(dir, 'src', 'data', 'projects.json'), REAL_FILE);
+    git(dir, 'add', '.');
+    git(dir, '-c', 'commit.gpgsign=false', 'commit', '-m', 'projets');
+    return { ...ctx, dir };
+  }
+
+  it('identifie le Portfolio et la case à cocher', async () => {
+    const { svc } = await withPortfolio();
+    await svc.setInPortfolio('Prim-Spowa/FlakeRadar', true);
+    await svc.setInPortfolio('Prim-Spowa/Portfolio', true); // ignoré : le portfolio ne se liste pas lui-même
+    const list = await svc.list();
+    expect(list.map((p) => [p.name, p.isPortfolio, p.inPortfolio])).toEqual([
+      ['Portfolio', true, false],
+      ['FlakeRadar', false, true],
+      ['Voxtrait', false, false],
+    ]);
+  });
+
+  it('aperçu puis écriture : format conservé, fichier modifié localement, rien de commité', async () => {
+    const { svc, dir, statuses } = await withPortfolio();
+    await svc.setInPortfolio('Prim-Spowa/FlakeRadar', true);
+    const preview = await svc.portfolioPreview();
+    expect(preview).toEqual({ portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: ['FlakeRadar'], updated: [], removed: [], kept: ['Exemple de projet'] });
+    expect(await readFileUtf8(join(dir, 'src', 'data', 'projects.json'))).toBe(REAL_FILE); // l'aperçu n'écrit rien
+
+    await svc.portfolioWrite();
+    const text = await readFileUtf8(join(dir, 'src', 'data', 'projects.json'));
+    expect(text.startsWith(REAL_FILE.slice(0, -5))).toBe(true); // entrée existante intacte
+    expect(text).toContain('\r\n\t\t"id": "flakeradar",\r\n');
+    expect(text.endsWith(']\r\n')).toBe(true);
+    expect(JSON.parse(text)).toHaveLength(2);
+    expect(git(dir, 'log', '--oneline').trim().split('\n')).toHaveLength(2); // aucun commit ajouté
+    expect(statuses.at(-1)![1].flags).toContain('dirty');
+  });
+
+  it('erreurs claires : Portfolio non cloné, fichier absent, fichier configuré, JSON invalide', async () => {
+    const solo = await service([repo('Portfolio'), repo('A')]);
+    await expect(solo.svc.portfolioPreview()).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining("n'est pas cloné") });
+
+    const { svc, dir, settings } = await withPortfolio();
+    await settings.setPortfolio('', 'data/autre.json');
+    await expect(svc.portfolioPreview()).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('data/autre.json') });
+    await settings.setPortfolio('', '');
+    await writeFile(join(dir, 'src', 'data', 'projects.json'), '{oops');
+    await expect(svc.portfolioWrite()).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(await readFileUtf8(join(dir, 'src', 'data', 'projects.json'))).toBe('{oops');
+  });
+
+  it('dépôt de portfolio configuré introuvable', async () => {
+    const { svc, settings } = await withPortfolio();
+    await settings.setPortfolio('Prim-Spowa/Autre', '');
+    await expect(svc.portfolioPreview()).rejects.toMatchObject({ code: 'NOT_FOUND', message: expect.stringContaining('Paramètres') });
+  });
+
+  it('valide les réglages du portfolio', async () => {
+    const s = new SettingsStore(join(await tempDir(), 's.json'));
+    await expect(s.setPortfolio('pas un dépôt', '')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(s.setPortfolio('', '../dehors.json')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(s.setPortfolio('', 'C:/x.json')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(await s.setPortfolio('Prim-Spowa/Portfolio', 'src\\data\\projects.json')).toMatchObject({ portfolioFile: 'src/data/projects.json' });
+  });
+});
+
+async function readFileUtf8(p: string): Promise<string> {
+  return (await import('node:fs/promises')).readFile(p, 'utf8');
+}

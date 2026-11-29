@@ -37,6 +37,12 @@ import { AppStore } from './core/app-store';
             @if (p.isSelf) {
               <span class="tag">Cette application</span>
             }
+            @if (p.inPortfolio) {
+              <span class="tag tag-accent">Portfolio</span>
+            }
+            @if (p.isPortfolio) {
+              <span class="tag tag-accent">Site portfolio</span>
+            }
           </div>
           @if (p.description) {
             <div class="card-desc">{{ p.description }}</div>

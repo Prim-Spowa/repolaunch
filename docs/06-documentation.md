@@ -101,6 +101,33 @@ Le détail d'un projet affiche deux lignes :
 
 Le dépôt **RepoLaunch** lui-même apparaît avec la mention « Cette application ». Son bouton **Lancer** est grisé, car il ne peut pas se relancer lui-même ; la vérification et la mise à jour restent disponibles.
 
+## Mettre à jour le portfolio (v0.2)
+
+1. Sur chaque projet à montrer, coche **Afficher dans le portfolio** : la carte affiche alors le repère « Portfolio ».
+2. Clique sur **⇪ Mettre à jour le portfolio** dans la barre du haut. Un aperçu liste :
+   - les projets **ajoutés** ;
+   - ceux **complétés** (champs manquants remplis) ;
+   - ceux **retirés** (décochés) ;
+   - les entrées **conservées telles quelles**, c'est-à-dire sans dépôt GitHub correspondant.
+3. Clique sur **Écrire le fichier**. RepoLaunch réécrit `src/data/projects.json` dans le clone du Portfolio en gardant ton format : tabulations, fins de ligne Windows, listes de technologies sur une ligne.
+4. Relis le fichier, puis fais **commit et push** du Portfolio toi-même : RepoLaunch reste en lecture seule sur GitHub.
+
+Contenu généré pour chaque projet :
+
+| Champ | Source |
+|---|---|
+| `id` | nom du dépôt, en minuscules |
+| `titre` | nom du dépôt |
+| `description` | description GitHub |
+| `technologies` | langage principal et *topics* du dépôt |
+| `lien` | champ *Website* du dépôt s'il est rempli, sinon l'URL GitHub (rien pour un dépôt privé sans site) |
+
+**Les champs déjà présents dans le fichier ne sont jamais écrasés.** Un titre retouché ou une `categorie` ajoutée à la main sont conservés. Pour reprendre la valeur GitHub d'un champ, supprime-le du fichier puis relance la mise à jour.
+
+Le dépôt nommé « Portfolio » et le fichier `src/data/projects.json` sont trouvés automatiquement. Tu peux en choisir d'autres dans Paramètres → **Portfolio**.
+
+> Le fichier est écrit dans le clone du Portfolio **connu de RepoLaunch**. Pour que ce soit ta copie de travail (ex. `D:\Portfolio`), choisis-la avec **Emplacement…** sur le projet Portfolio avant qu'il soit cloné par RepoLaunch.
+
 ## Vérifier et mettre à jour
 
 - La vérification de tous les projets clonés se fait **au démarrage** de l'application et via **⟳ Vérifier les mises à jour**. Le bouton **Vérifier** d'un projet ne vérifie que celui-ci.

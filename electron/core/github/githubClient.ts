@@ -24,6 +24,8 @@ interface ApiRepo {
   clone_url: string;
   html_url: string;
   pushed_at: string | null;
+  homepage?: string | null;
+  topics?: string[];
 }
 
 /** Extrait l'URL `rel="next"` d'un en-tête `Link` GitHub. */
@@ -50,6 +52,8 @@ export function mapRepo(r: ApiRepo): RepoSummary {
     cloneUrl: r.clone_url,
     htmlUrl: r.html_url,
     pushedAt: r.pushed_at,
+    homepage: r.homepage?.trim() ? r.homepage.trim() : null,
+    topics: Array.isArray(r.topics) ? r.topics.filter((t) => typeof t === 'string') : [],
   };
 }
 

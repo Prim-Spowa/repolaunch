@@ -10,6 +10,7 @@ import type {
   LaunchProgress,
   LogLine,
   ProjectStatus,
+  PortfolioPreview,
   ProjectView,
   PromptRequest,
   RunState,
@@ -41,6 +42,13 @@ export interface RepoLaunchApi {
     /** Choisit le sous-dossier de lancement (sélecteur ouvert dans le projet) ; false si annulé. */
     pickWorkdir(id: string): Promise<boolean>;
     resetWorkdir(id: string): Promise<void>;
+    setInPortfolio(id: string, value: boolean): Promise<void>;
+  };
+  portfolio: {
+    /** Aperçu (ajoutés, complétés, retirés, conservés) sans rien écrire. */
+    preview(): Promise<PortfolioPreview>;
+    /** Écrit le fichier des projets dans le clone local du Portfolio (sans commit ni push). */
+    write(): Promise<PortfolioPreview>;
   };
   settings: {
     get(): Promise<Settings>;
@@ -48,6 +56,7 @@ export interface RepoLaunchApi {
     pickCloneDir(): Promise<Settings | null>;
     setNotifications(enabled: boolean): Promise<Settings>;
     setClientId(clientId: string): Promise<Settings>;
+    setPortfolio(repo: string, file: string): Promise<Settings>;
   };
   prompt: {
     respond(id: string, accepted: boolean): Promise<void>;
@@ -90,11 +99,15 @@ export const INVOKE_CHANNELS = [
   'projects.pickClonePath',
   'projects.pickWorkdir',
   'projects.resetWorkdir',
+  'projects.setInPortfolio',
+  'portfolio.preview',
+  'portfolio.write',
   'settings.get',
   'settings.setCloneDir',
   'settings.pickCloneDir',
   'settings.setNotifications',
   'settings.setClientId',
+  'settings.setPortfolio',
   'prompt.respond',
   'openExternal',
 ] as const;

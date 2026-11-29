@@ -15,6 +15,8 @@ export function defaultSettings(): Settings {
     notifications: true,
     // Le Client ID peut aussi être fourni par variable d'environnement (pratique en dev).
     githubClientId: process.env['REPOLAUNCH_CLIENT_ID'] ?? '',
+    portfolioRepo: '',
+    portfolioFile: '',
   };
 }
 
@@ -40,6 +42,17 @@ export class SettingsStore {
 
   async setNotifications(enabled: boolean): Promise<Settings> {
     return this.store.update((s) => ({ ...s, notifications: Boolean(enabled) }));
+  }
+
+  /** Dépôt et fichier du portfolio (US-40) ; chaînes vides = détection automatique. */
+  async setPortfolio(repo: string, file: string): Promise<Settings> {
+    const r = String(repo ?? '').trim();
+    const f = String(file ?? '').trim().replace(/\\/g, '/');
+    if (r && !/^[\w.-]+\/[\w.-]+$/.test(r)) throw new AppError('INVALID_INPUT', 'Dépôt du portfolio invalide.');
+    if (f && (isAbsolute(f) || /^[a-zA-Z]:/.test(f) || f.split('/').includes('..') || !f.toLowerCase().endsWith('.json'))) {
+      throw new AppError('INVALID_INPUT', 'Le fichier des projets doit être un chemin .json relatif au dépôt (ex. src/data/projects.json).');
+    }
+    return this.store.update((s) => ({ ...s, portfolioRepo: r, portfolioFile: f }));
   }
 
   async setGithubClientId(clientId: string): Promise<Settings> {

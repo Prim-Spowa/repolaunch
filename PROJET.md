@@ -1,0 +1,48 @@
+# PROJET — RepoLaunch
+
+Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic les clone, les prépare et les lance.
+Signale les projets à jour / en retard.
+
+## Étape en cours
+**Livré** (v0.1.0 — MVP) le 29/11/2026
+
+## Historique
+- Étapes 1 à 4 validées le 29/11/2026 (besoin, cahier des charges, user stories + MVP, stack et stories techniques)
+- Étape 5 (29/11/2026) : ST-01 à ST-12 développées
+  - 182 tests (176 cœur + 6 interface), couverture du cœur : 93,5 % des instructions
+  - test de fumée de l'application Electron réelle (protocole app://, preload, IPC, CSP)
+- Étape 5 validée le 29/11/2026 ; étape 6 : docs/06-documentation.md ; étape 7 : livraison (zip + historique git local)
+
+## Décisions validées
+- Windows uniquement pour l'instant
+- Stacks couvertes = celles des dépôts actuels (CLI Node/TS, GitHub Action Node, Next.js + Docker, site Node, Unity détecté)
+- Prérequis manquants installés par l'application (winget) après confirmation
+- Connexion : GitHub App + Device Flow, lecture seule, jeton chiffré DPAPI
+- Statut : badge + notification Windows groupée ; vérification au démarrage + bouton
+- Lancement : console de logs, Stop, navigateur automatique, plusieurs projets en parallèle
+- Projet non reconnu : message + commandes personnalisées mémorisées
+- Nom : RepoLaunch, dépôt Prim-Spowa/RepoLaunch
+- Stack : Electron 45 + Angular 22 + TypeScript + Vitest + electron-builder
+
+## Décisions prises pendant le développement
+- La recette « Web Node » s'applique à tout projet avec un script `dev`/`start` sans champ `bin`.
+  Le framework (Next, Astro, Vite…) ne sert qu'à l'étiquette.
+- `.nvmrc` est interprété comme une version minimale (« 20 » → « >=20.0.0 ») pour que la LTS convienne.
+- Unity est détecté mais non lancé (US-26 hors MVP) : un message propose les commandes personnalisées.
+- Déconnexion (US-04) ajoutée dans les Paramètres : coût quasi nul, utile pour révoquer l'accès.
+- Le preload rejette avec un objet `{code, message}` : contextBridge perd les propriétés des Error.
+
+## Hypothèses restantes
+- Structure du dépôt privé Portfolio supposée (site Node avec script `dev`) : à vérifier en recette
+- FFmpeg (Voxtrait) non détecté automatiquement : installation manuelle ou commande personnalisée
+
+## Non vérifiable dans l'environnement de développement (recette sur le PC Windows)
+- winget, PowerShell (terminal), chiffrement DPAPI, notifications Windows, Docker Desktop
+- Installateur NSIS : `npm run dist` sous Windows (échec de wine dans le conteneur Linux)
+
+## Prochaines actions
+- Créer le dépôt Prim-Spowa/RepoLaunch et pousser l'historique (`git remote add origin … && git push -u origin main`)
+- Recette sur le PC Windows : création de la GitHub App, lancement des 10 dépôts, `npm run dist`
+- Stories suivantes : US-26 (Unity), US-29 (FFmpeg déclaratif), US-09 (recherche/filtres), US-16 (préparation incrémentale),
+  US-20 (confirmation à la fermeture), US-05 (jeton de secours), US-11 (liste hors ligne)
+- Nouvelles recettes quand de nouvelles stacks apparaîtront (Angular, Spring Boot, Python)

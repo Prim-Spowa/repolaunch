@@ -1,0 +1,66 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { describeStatus, relativeDate, runStateLabel, statusTone } from '../../../shared/format';
+import { AppStore } from './core/app-store';
+
+/** Liste des projets (US-07, US-08) : une carte par dépôt, avec type, statut et état d'exécution. */
+@Component({
+  selector: 'rl-project-list',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <nav class="project-list" aria-label="Projets">
+      @if (store.loadingProjects() && store.projects().length === 0) {
+        <p class="muted pad"><span class="spinner"></span> Chargement de tes dépôts…</p>
+      }
+      @if (!store.loadingProjects() && store.projects().length === 0) {
+        <div class="pad">
+          <p>Aucun dépôt visible.</p>
+          <p class="muted small">Vérifie que ta GitHub App est installée sur tes dépôts (Paramètres → Gérer les dépôts autorisés).</p>
+        </div>
+      }
+      @for (p of store.projects(); track p.id) {
+        <button
+          class="project-card"
+          [class.selected]="p.id === store.selectedId()"
+          [attr.aria-current]="p.id === store.selectedId()"
+          [attr.data-testid]="'project-' + p.name"
+          (click)="store.select(p.id)"
+        >
+          <div class="card-top">
+            <span class="run-dot" [class]="'run-dot ' + p.runState" [title]="runStateLabel(p.runState)"></span>
+            <span class="card-name">{{ p.name }}</span>
+            @if (p.private) {
+              <span class="tag">Privé</span>
+            }
+            @if (p.archived) {
+              <span class="tag">Archivé</span>
+            }
+          </div>
+          @if (p.description) {
+            <div class="card-desc">{{ p.description }}</div>
+          }
+          <div class="card-meta">
+            @if (p.language) {
+              <span>{{ p.language }}</span>
+            }
+            <span>{{ relativeDate(p.pushedAt) }}</span>
+          </div>
+          <div class="card-bottom">
+            @if (p.cloned) {
+              <span class="type">{{ p.detectedType ?? 'Type inconnu' }}</span>
+              <span class="badge" [class]="'badge ' + statusTone(p.status)">{{ p.status ? describeStatus(p.status) : 'Non vérifié' }}</span>
+            } @else {
+              <span class="badge muted">Non cloné</span>
+            }
+          </div>
+        </button>
+      }
+    </nav>
+  `,
+})
+export class ProjectList {
+  protected readonly store = inject(AppStore);
+  protected readonly describeStatus = describeStatus;
+  protected readonly statusTone = statusTone;
+  protected readonly relativeDate = relativeDate;
+  protected readonly runStateLabel = runStateLabel;
+}

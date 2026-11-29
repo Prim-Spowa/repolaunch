@@ -1,0 +1,278 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import type {
+  AuthState,
+  CustomCommands,
+  LogLine,
+  ProjectStatus,
+  ProjectView,
+  PromptRequest,
+  RunState,
+  Settings,
+  StepView,
+} from '../../../../shared/types';
+import { REPOLAUNCH_API, errorCode, errorMessage } from './bridge';
+
+export interface Toast {
+  id: number;
+  kind: 'error' | 'info';
+  text: string;
+}
+
+const MAX_LINES_PER_CHANNEL = 5000;
+
+/**
+ * État de l'interface (signals) alimenté par l'API du processus principal.
+ * Les composants lisent ces signals et appellent les actions ; aucune logique métier ici.
+ */
+@Injectable({ providedIn: 'root' })
+export class AppStore {
+  private readonly api = inject(REPOLAUNCH_API);
+  private toastSeq = 0;
+
+  readonly auth = signal<AuthState | null>(null);
+  readonly settings = signal<Settings | null>(null);
+  readonly projects = signal<ProjectView[]>([]);
+  readonly loadingProjects = signal(false);
+  readonly checking = signal(false);
+  readonly selectedId = signal<string | null>(null);
+  readonly steps = signal<Record<string, StepView[]>>({});
+  readonly logs = signal<Record<string, Record<string, LogLine[]>>>({});
+  readonly prompts = signal<PromptRequest[]>([]);
+  readonly toasts = signal<Toast[]>([]);
+  /** Projet dont le formulaire de commandes personnalisées est ouvert. */
+  readonly customFor = signal<{ projectId: string; reason: string | null; value: CustomCommands | null } | null>(null);
+  readonly settingsOpen = signal(false);
+
+  readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);
+  readonly currentPrompt = computed(() => this.prompts()[0] ?? null);
+
+  constructor() {
+    this.api.on('auth:changed', (s) => this.auth.set(s));
+    this.api.on('auth:error', (e) => this.toast('error', e.message));
+    this.api.on('projects:changed', (list) => this.setProjects(list));
+    this.api.on('launch:progress', (p) => this.steps.update((s) => ({ ...s, [p.projectId]: p.steps })));
+    this.api.on('run:state', ({ projectId, state }) => this.patchProject(projectId, { runState: state }));
+    this.api.on('status:update', ({ projectId, status }) => this.patchProject(projectId, { status }));
+    this.api.on('prompt:request', (req) => this.prompts.update((q) => [...q, req]));
+    this.api.on('log:lines', (lines) => this.appendLogs(lines));
+  }
+
+  async init(): Promise<void> {
+    try {
+      const [auth, settings] = await Promise.all([this.api.auth.state(), this.api.settings.get()]);
+      this.settings.set(settings);
+      this.auth.set(auth);
+      if (auth.state === 'signedIn') await this.loadProjects();
+    } catch (err) {
+      this.toast('error', errorMessage(err));
+      this.auth.set({ state: 'signedOut', clientIdConfigured: false });
+    }
+  }
+
+  // --- Connexion -----------------------------------------------------------------------------
+
+  async signIn(): Promise<void> {
+    await this.run(async () => this.auth.set(await this.api.auth.start()));
+  }
+
+  async cancelSignIn(): Promise<void> {
+    await this.api.auth.cancel();
+    this.auth.set({ state: 'signedOut', clientIdConfigured: !!this.settings()?.githubClientId });
+  }
+
+  async signOut(): Promise<void> {
+    await this.run(async () => {
+      this.auth.set(await this.api.auth.logout());
+      this.projects.set([]);
+      this.settingsOpen.set(false);
+    });
+  }
+
+  async saveClientId(clientId: string): Promise<boolean> {
+    return this.run(async () => {
+      this.settings.set(await this.api.settings.setClientId(clientId));
+      const auth = this.auth();
+      if (auth?.state === 'signedOut') this.auth.set({ ...auth, clientIdConfigured: true });
+    });
+  }
+
+  // --- Projets -------------------------------------------------------------------------------
+
+  async loadProjects(): Promise<void> {
+    this.loadingProjects.set(true);
+    try {
+      this.setProjects(await this.api.projects.refresh());
+    } catch (err) {
+      this.handleError(err);
+    } finally {
+      this.loadingProjects.set(false);
+    }
+  }
+
+  select(id: string): void {
+    this.selectedId.set(id);
+    void this.api.projects.logs(id).then((logs) => this.logs.update((all) => ({ ...all, [id]: logs })));
+  }
+
+  async launch(id: string): Promise<void> {
+    this.select(id);
+    this.logs.update((all) => ({ ...all, [id]: {} }));
+    try {
+      await this.api.projects.launch(id);
+    } catch (err) {
+      const code = errorCode(err);
+      if (code === 'CANCELLED') return;
+      if (code === 'UNSUPPORTED') {
+        await this.openCustom(id, errorMessage(err));
+        return;
+      }
+      this.handleError(err);
+    } finally {
+      // Type détecté, état cloné… peuvent avoir changé.
+      void this.api.projects.list().then((l) => this.setProjects(l)).catch(() => undefined);
+    }
+  }
+
+  async stop(id: string): Promise<void> {
+    await this.run(() => this.api.projects.stop(id));
+  }
+
+  async checkAll(): Promise<void> {
+    this.checking.set(true);
+    try {
+      await this.api.projects.checkAll();
+    } catch (err) {
+      this.handleError(err);
+    } finally {
+      this.checking.set(false);
+    }
+  }
+
+  async check(id: string): Promise<void> {
+    await this.run(async () => this.patchProject(id, { status: await this.api.projects.check(id) }));
+  }
+
+  async pull(id: string): Promise<void> {
+    await this.run(async () => {
+      this.patchProject(id, { status: await this.api.projects.pull(id) });
+      this.toast('info', 'Projet mis à jour.');
+    });
+  }
+
+  async clearLogs(id: string, channel: string): Promise<void> {
+    await this.api.projects.clearLogs(id, channel);
+    this.logs.update((all) => ({ ...all, [id]: { ...all[id], [channel]: [] } }));
+  }
+
+  // --- Commandes personnalisées -------------------------------------------------------------
+
+  async openCustom(projectId: string, reason: string | null = null): Promise<void> {
+    const value = await this.api.projects.getCustom(projectId).catch(() => null);
+    this.customFor.set({ projectId, reason, value });
+  }
+
+  async saveCustom(projectId: string, custom: CustomCommands): Promise<boolean> {
+    const ok = await this.run(async () => {
+      await this.api.projects.setCustom(projectId, custom);
+      this.customFor.set(null);
+      this.patchProject(projectId, { hasCustomCommands: true });
+    });
+    if (ok) this.toast('info', 'Commandes enregistrées. Clique sur Lancer pour les utiliser.');
+    return ok;
+  }
+
+  async clearCustom(projectId: string): Promise<void> {
+    await this.run(async () => {
+      await this.api.projects.clearCustom(projectId);
+      this.customFor.set(null);
+      this.patchProject(projectId, { hasCustomCommands: false });
+    });
+  }
+
+  // --- Confirmations -------------------------------------------------------------------------
+
+  async answerPrompt(id: string, accepted: boolean): Promise<void> {
+    this.prompts.update((q) => q.filter((p) => p.id !== id));
+    await this.api.prompt.respond(id, accepted);
+  }
+
+  // --- Paramètres ----------------------------------------------------------------------------
+
+  async pickCloneDir(): Promise<void> {
+    await this.run(async () => {
+      const s = await this.api.settings.pickCloneDir();
+      if (s) this.settings.set(s);
+    });
+  }
+
+  async setNotifications(enabled: boolean): Promise<void> {
+    await this.run(async () => this.settings.set(await this.api.settings.setNotifications(enabled)));
+  }
+
+  openExternal(url: string): void {
+    void this.api.openExternal(url);
+  }
+
+  dismissToast(id: number): void {
+    this.toasts.update((t) => t.filter((x) => x.id !== id));
+  }
+
+  toast(kind: Toast['kind'], text: string): void {
+    const id = ++this.toastSeq;
+    this.toasts.update((t) => [...t, { id, kind, text }]);
+    setTimeout(() => this.dismissToast(id), kind === 'error' ? 10_000 : 4_000);
+  }
+
+  // --- Interne -------------------------------------------------------------------------------
+
+  private setProjects(list: ProjectView[]): void {
+    this.projects.set(list);
+    if (!this.selectedId() && list.length > 0) this.select(list[0]!.id);
+  }
+
+  private patchProject(id: string, patch: Partial<ProjectView> & { runState?: RunState; status?: ProjectStatus }): void {
+    this.projects.update((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+
+  private appendLogs(lines: LogLine[]): void {
+    // Regroupe d'abord par projet/console : une seule copie de tableau par lot.
+    const grouped = new Map<string, Map<string, LogLine[]>>();
+    for (const l of lines) {
+      let byChannel = grouped.get(l.projectId);
+      if (!byChannel) grouped.set(l.projectId, (byChannel = new Map()));
+      const arr = byChannel.get(l.channel);
+      if (arr) arr.push(l);
+      else byChannel.set(l.channel, [l]);
+    }
+    this.logs.update((all) => {
+      const next = { ...all };
+      for (const [projectId, byChannel] of grouped) {
+        const channels = { ...(next[projectId] ?? {}) };
+        for (const [channel, added] of byChannel) {
+          const arr = [...(channels[channel] ?? []), ...added];
+          channels[channel] = arr.length > MAX_LINES_PER_CHANNEL ? arr.slice(-MAX_LINES_PER_CHANNEL) : arr;
+        }
+        next[projectId] = channels;
+      }
+      return next;
+    });
+  }
+
+  private handleError(err: unknown): void {
+    if (errorCode(err) === 'AUTH_REQUIRED') {
+      this.auth.set({ state: 'signedOut', clientIdConfigured: !!this.settings()?.githubClientId });
+    }
+    this.toast('error', errorMessage(err));
+  }
+
+  /** Exécute une action ; affiche l'erreur éventuelle. Renvoie vrai en cas de succès. */
+  private async run(fn: () => Promise<unknown>): Promise<boolean> {
+    try {
+      await fn();
+      return true;
+    } catch (err) {
+      this.handleError(err);
+      return false;
+    }
+  }
+}

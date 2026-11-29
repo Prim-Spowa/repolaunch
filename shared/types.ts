@@ -1,0 +1,145 @@
+/**
+ * Types partagés entre le processus principal (Electron) et l'interface (Angular).
+ * Ce fichier ne contient QUE des types : il est importé en `import type` des deux côtés.
+ */
+
+/** Dépôt GitHub tel qu'affiché dans la liste (US-07). */
+export interface RepoSummary {
+  /** Identifiant stable : `owner/name`. */
+  id: string;
+  name: string;
+  owner: string;
+  description: string | null;
+  language: string | null;
+  private: boolean;
+  archived: boolean;
+  fork: boolean;
+  defaultBranch: string;
+  /** URL HTTPS de clone, SANS identifiants. */
+  cloneUrl: string;
+  htmlUrl: string;
+  /** Date ISO du dernier push sur GitHub. */
+  pushedAt: string | null;
+}
+
+export type StatusFlag = 'upToDate' | 'behind' | 'ahead' | 'dirty' | 'diverged' | 'noUpstream';
+
+/** Statut de mise à jour d'un projet cloné (US-30). */
+export interface ProjectStatus {
+  branch: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  dirty: boolean;
+  flags: StatusFlag[];
+  /** Date ISO de la vérification. */
+  checkedAt: string;
+  /** Message si la récupération distante a échoué (le statut local reste calculé). */
+  error?: string;
+}
+
+export type RunState = 'stopped' | 'preparing' | 'running' | 'failed';
+
+/** Projet = dépôt GitHub + état local (US-08). */
+export interface ProjectView extends RepoSummary {
+  cloned: boolean;
+  localPath: string | null;
+  /** Libellé du type détecté, ex. « CLI Node ». */
+  detectedType: string | null;
+  runState: RunState;
+  status: ProjectStatus | null;
+  hasCustomCommands: boolean;
+}
+
+export type StepState = 'pending' | 'running' | 'done' | 'skipped' | 'failed';
+
+export interface StepView {
+  id: string;
+  label: string;
+  state: StepState;
+  error?: string;
+}
+
+export interface LaunchProgress {
+  projectId: string;
+  steps: StepView[];
+}
+
+export interface LogLine {
+  projectId: string;
+  /** Nom de la console : « préparation », « dev », « worker »… */
+  channel: string;
+  stream: 'stdout' | 'stderr' | 'system';
+  text: string;
+}
+
+export interface PrereqRequirement {
+  id: PrereqId;
+  /** Plage semver attendue (ex. `>=20`), facultative. */
+  range?: string;
+  reason: string;
+}
+
+export type PrereqId = 'git' | 'node' | 'docker';
+
+export interface HeavyInstallInfo {
+  admin: boolean;
+  reboot: boolean;
+  sizeMb: number;
+  note: string;
+}
+
+export interface PrereqStatus {
+  id: PrereqId;
+  label: string;
+  installed: boolean;
+  version: string | null;
+  /** Vrai si installé ET compatible avec la plage demandée. */
+  ok: boolean;
+  requiredRange: string | null;
+  reason: string;
+  installCommand: string;
+  manualUrl: string;
+  heavy: HeavyInstallInfo | null;
+}
+
+export interface PlanView {
+  recipeId: string;
+  recipeLabel: string;
+  supported: boolean;
+  unsupportedReason?: string;
+  prerequisites: PrereqRequirement[];
+  /** Descriptions lisibles des étapes de préparation. */
+  steps: { id: string; label: string; command: string; once: boolean }[];
+  processes: { name: string; command: string; kind: 'service' | 'terminal' }[];
+  openUrl: 'auto' | string | null;
+  notes: string[];
+}
+
+export interface CustomCommands {
+  prepare: string[];
+  run: { name: string; command: string }[];
+  openUrl?: string;
+}
+
+/** Demandes de confirmation envoyées par le main à l'UI. */
+export type PromptRequest =
+  | { id: string; kind: 'confirmPlan'; projectId: string; plan: PlanView }
+  | { id: string; kind: 'confirmInstall'; projectId: string; prereq: PrereqStatus };
+
+export interface Settings {
+  cloneDir: string;
+  notifications: boolean;
+  /** Client ID de la GitHub App (donnée publique, pas un secret). */
+  githubClientId: string;
+}
+
+export type AuthState =
+  | { state: 'signedOut'; clientIdConfigured: boolean }
+  | { state: 'pending'; userCode: string; verificationUri: string; expiresAt: string }
+  | { state: 'signedIn'; login: string; name: string | null; avatarUrl: string | null };
+
+export interface AppErrorShape {
+  code: string;
+  message: string;
+}

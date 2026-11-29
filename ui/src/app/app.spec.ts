@@ -1,0 +1,128 @@
+import { TestBed } from '@angular/core/testing';
+import type { RepoLaunchApi } from '../../../shared/ipc-contract';
+import { App } from './app';
+import { AppStore } from './core/app-store';
+import { REPOLAUNCH_API } from './core/bridge';
+import { createMockApi } from './core/mock-api';
+
+/** Tests de l'interface avec l'API simulée (mêmes dépôts que le compte réel). */
+describe('App', () => {
+  let api: RepoLaunchApi;
+
+  async function render() {
+    await TestBed.configureTestingModule({ imports: [App], providers: [{ provide: REPOLAUNCH_API, useValue: api }] }).compileComponents();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, store: TestBed.inject(AppStore) };
+  }
+
+  beforeEach(() => {
+    api = createMockApi();
+  });
+
+  it('affiche la liste des projets avec type et statut (US-07, US-08)', async () => {
+    const { el } = await render();
+    const cards = el.querySelectorAll('.project-card');
+    expect(cards.length).toBe(8);
+    const vox = el.querySelector('[data-testid="project-Voxtrait"]')!;
+    expect(vox.textContent).toContain('Web Node + Docker (Next.js)');
+    expect(vox.textContent).toContain('En retard de 2 commits');
+    expect(el.querySelector('[data-testid="project-Portfolio"]')!.textContent).toContain('Privé');
+    expect(el.querySelector('[data-testid="project-Portfolio"]')!.textContent).toContain('Non cloné');
+  });
+
+  it('montre Stop pour un projet en cours et Mettre à jour s’il est en retard', async () => {
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/Voxtrait');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="stop"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="pull"]')).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="console"]')!.textContent).toContain('ffprobe');
+  });
+
+  it('affiche l’écran de connexion puis le code GitHub (US-01)', async () => {
+    await api.auth.logout();
+    const { el, fixture } = await render();
+    const btn = el.querySelector<HTMLButtonElement>('[data-testid="sign-in"]')!;
+    expect(btn.textContent).toContain('Se connecter avec GitHub');
+    btn.click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="device-code"]')!.textContent).toContain('WDJB-MJHT');
+  });
+
+  it('affiche le plan à confirmer et transmet la réponse (US-14)', async () => {
+    const answers: [string, boolean][] = [];
+    api.prompt.respond = async (id, ok) => void answers.push([id, ok]);
+    const { el, fixture, store } = await render();
+    store.prompts.set([
+      {
+        id: 'q1',
+        kind: 'confirmPlan',
+        projectId: 'Prim-Spowa/FlakeRadar',
+        plan: {
+          recipeId: 'node-cli',
+          recipeLabel: 'CLI Node',
+          supported: true,
+          prerequisites: [{ id: 'node', range: '>=20', reason: 'Exécuter le projet.' }],
+          steps: [{ id: 'install', label: 'Installation des dépendances', command: 'npm ci', once: false }],
+          processes: [{ name: 'terminal', command: 'Set-Location …', kind: 'terminal' }],
+          openUrl: null,
+          notes: [],
+        },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="dialog"]')!.textContent).toContain('npm ci');
+    el.querySelector<HTMLButtonElement>('[data-testid="confirm-plan"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(answers).toEqual([['q1', true]]);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('avertit avant une installation lourde (US-28)', async () => {
+    const { el, fixture, store } = await render();
+    store.prompts.set([
+      {
+        id: 'q2',
+        kind: 'confirmInstall',
+        projectId: 'Prim-Spowa/Voxtrait',
+        prereq: {
+          id: 'docker',
+          label: 'Docker Desktop',
+          installed: false,
+          version: null,
+          ok: false,
+          requiredRange: null,
+          reason: 'Démarrer l’infrastructure.',
+          installCommand: 'winget install --id Docker.DockerDesktop -e',
+          manualUrl: 'https://docs.docker.com',
+          heavy: { admin: true, reboot: true, sizeMb: 2000, note: 'WSL 2' },
+        },
+      },
+    ]);
+    fixture.detectChanges();
+    const text = el.querySelector('[role="dialog"]')!.textContent!;
+    expect(text).toContain('Droits administrateur');
+    expect(text).toContain('redémarrage');
+    expect(text).toContain('2 Go');
+  });
+
+  it('ouvre le formulaire de commandes si le projet n’est pas supporté (US-34)', async () => {
+    api.projects.launch = async () => {
+      throw { code: 'UNSUPPORTED', message: 'Type de projet non supporté.' };
+    };
+    const { el, fixture, store } = await render();
+    await store.launch('Prim-Spowa/PixTech');
+    fixture.detectChanges();
+    const dialog = el.querySelector('[aria-label="Commandes personnalisées"]')!;
+    expect(dialog.textContent).toContain('Type de projet non supporté.');
+  });
+});

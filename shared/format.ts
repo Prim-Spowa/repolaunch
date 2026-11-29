@@ -1,0 +1,72 @@
+import type { ProjectStatus, RunState } from './types';
+
+/** Fonctions de présentation partagées par le main et l'interface (aucune dépendance). */
+
+/** Libellé court en français, ex. « En retard de 2 commits · Modifications locales ». */
+export function describeStatus(s: ProjectStatus): string {
+  const plural = (n: number) => (n > 1 ? 's' : '');
+  return s.flags
+    .map((f) => {
+      switch (f) {
+        case 'upToDate':
+          return 'À jour';
+        case 'behind':
+          return `En retard de ${s.behind} commit${plural(s.behind)}`;
+        case 'ahead':
+          return `${s.ahead} commit${plural(s.ahead)} non poussé${plural(s.ahead)}`;
+        case 'diverged':
+          return `Divergé (${s.behind} en retard, ${s.ahead} en avance)`;
+        case 'dirty':
+          return 'Modifications locales';
+        case 'noUpstream':
+          return 'Pas de branche distante';
+      }
+    })
+    .join(' · ');
+}
+
+/** Tonalité visuelle d'un statut : sert à colorer le badge. */
+export function statusTone(s: ProjectStatus | null): 'ok' | 'warn' | 'danger' | 'muted' {
+  if (!s) return 'muted';
+  if (s.flags.includes('diverged')) return 'danger';
+  if (s.flags.includes('behind') || s.flags.includes('dirty') || s.flags.includes('ahead')) return 'warn';
+  if (s.flags.includes('upToDate')) return 'ok';
+  return 'muted';
+}
+
+export function runStateLabel(s: RunState): string {
+  switch (s) {
+    case 'preparing':
+      return 'En préparation';
+    case 'running':
+      return 'En cours';
+    case 'failed':
+      return 'Échec';
+    default:
+      return 'Arrêté';
+  }
+}
+
+/** Date relative en français : « il y a 3 jours », « il y a 2 ans ». */
+export function relativeDate(iso: string | null, now = Date.now()): string {
+  if (!iso) return '—';
+  const diff = Math.max(0, now - new Date(iso).getTime()) / 1000;
+  const units: [number, string, string][] = [
+    [60, 'seconde', 'secondes'],
+    [60, 'minute', 'minutes'],
+    [24, 'heure', 'heures'],
+    [30, 'jour', 'jours'],
+    [12, 'mois', 'mois'],
+    [Number.POSITIVE_INFINITY, 'an', 'ans'],
+  ];
+  let value = diff;
+  for (const [size, one, many] of units) {
+    if (value < size) {
+      const n = Math.floor(value);
+      if (one === 'seconde') return "à l'instant";
+      return `il y a ${n} ${n > 1 ? many : one}`;
+    }
+    value /= size;
+  }
+  return '—';
+}

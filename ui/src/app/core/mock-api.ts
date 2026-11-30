@@ -41,19 +41,21 @@ export function createMockApi(): RepoLaunchApi {
     isSelf: false,
     inPortfolio: false,
     isPortfolio: false,
+    kinds: [],
+    selfUpdate: null,
     homepage: null,
     topics: [],
     ...extra,
   });
   const projects: ProjectView[] = [
-    p('Voxtrait', { description: 'Site de doublage amateur (fandub)', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\Voxtrait', detectedType: 'Web Node + Docker (Next.js)', status: status(['behind'], 2), runState: 'running' }),
-    p('mcp-gen', { inPortfolio: true, description: 'Générateur de serveurs MCP selon le besoin', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\mcp-gen', detectedType: 'CLI Node', status: status(['upToDate']) }),
-    p('FlakeRadar', { description: 'Détecte les tests instables dans la CI', cloned: true, localPath: 'C:\\x', detectedType: 'CLI Node', status: status(['ahead', 'dirty'], 0, 1, true) }),
+    p('Voxtrait', { description: 'Site de doublage amateur (fandub)', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\Voxtrait', kinds: ['web'], detectedType: 'Web Node + Docker (Next.js)', status: status(['behind'], 2), runState: 'running' }),
+    p('mcp-gen', { kinds: ['cli'], inPortfolio: true, description: 'Générateur de serveurs MCP selon le besoin', cloned: true, localPath: 'C:\\Users\\ali\\RepoLaunch\\projets\\mcp-gen', detectedType: 'CLI Node', status: status(['upToDate']) }),
+    p('FlakeRadar', { kinds: ['cli', 'action'], description: 'Détecte les tests instables dans la CI', cloned: true, localPath: 'C:\\x', detectedType: 'CLI Node', status: status(['ahead', 'dirty'], 0, 1, true) }),
     p('PRAtlas', { description: 'Cartographie des pull requests' }),
-    p('specreview', { description: 'Relecture de spécifications', cloned: true, localPath: 'C:\\y', detectedType: 'CLI Node', status: status(['diverged'], 1, 2) }),
-    p('agentgate', { description: 'GitHub Action de contrôle des agents' }),
-    p('Portfolio', { isPortfolio: true, cloned: true, localPath: 'D:\\Portfolio', detectedType: 'Web Node (Astro)', private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
-    p('RepoLaunch', { description: 'Cette application', isSelf: true, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
+    p('specreview', { kinds: ['cli'], description: 'Relecture de spécifications', cloned: true, localPath: 'C:\\y', detectedType: 'CLI Node', status: status(['diverged'], 1, 2) }),
+    p('agentgate', { kinds: ['action'], description: 'GitHub Action de contrôle des agents' }),
+    p('Portfolio', { kinds: ['web'], isPortfolio: true, cloned: true, localPath: 'D:\\Portfolio', detectedType: 'Web Node (Astro)', private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
+    p('RepoLaunch', { description: 'Cette application', isSelf: true, kinds: ['web'], selfUpdate: { installed: '0.3.0', latest: '0.4.0', state: 'behind', checkedAt: new Date().toISOString() }, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
     p('PixTech', { language: 'C#', description: 'Jeu 2D Unity', pushedAt: '2022-04-06T20:54:20Z', cloned: true, localPath: 'C:\\z', detectedType: 'Unity 2020.3.32f1', status: status(['upToDate']) }),
   ];
   let auth: AuthState = { state: 'signedIn', login: 'Prim-Spowa', name: 'Ali Guicheri', avatarUrl: null };

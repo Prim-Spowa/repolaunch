@@ -1,4 +1,4 @@
-import type { CustomCommands } from '../../../shared/types';
+import type { CustomCommands, ProjectKind } from '../../../shared/types';
 import { JsonStore } from './jsonStore';
 
 /** État local mémorisé par projet (clé : `owner/name`). */
@@ -17,6 +17,9 @@ export interface ProjectState {
   workdir?: string;
   /** Afficher dans le portfolio (US-38). */
   inPortfolio?: boolean;
+  /** Types détectés à distance pour un dépôt non cloné (US-47), valables pour le `pushedAt` mémorisé. */
+  kinds?: ProjectKind[];
+  kindsAt?: string;
 }
 
 interface ProjectsFile {

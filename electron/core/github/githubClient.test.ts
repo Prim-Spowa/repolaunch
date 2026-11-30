@@ -74,4 +74,22 @@ describe('GitHubClient', () => {
     const http = async () => new Response(JSON.stringify({ login: 'Prim-Spowa', name: 'Ali', avatar_url: 'https://a' }), { status: 200 });
     expect(await new GitHubClient(http, fakeTokens()).getUser()).toEqual({ login: 'Prim-Spowa', name: 'Ali', avatarUrl: 'https://a' });
   });
+
+  it('liste la racine et lit un fichier ; 404 = null ; refuse un identifiant ou un chemin suspect', async () => {
+    const seen: { url: string; accept: string | null }[] = [];
+    const http = async (url: string, init?: RequestInit) => {
+      seen.push({ url, accept: new Headers(init?.headers).get('accept') });
+      if (url.endsWith('/contents/')) return new Response(JSON.stringify([{ name: 'package.json' }, { name: 'src' }]), { status: 200 });
+      if (url.includes('package.json')) return new Response('{"version":"1.2.3"}', { status: 200 });
+      return new Response('{}', { status: 404 });
+    };
+    const gh = new GitHubClient(http, fakeTokens('t'));
+    expect(await gh.listRootNames('Prim-Spowa/X')).toEqual(['package.json', 'src']);
+    expect(await gh.getFileText('Prim-Spowa/X', 'package.json', 'main')).toBe('{"version":"1.2.3"}');
+    expect(seen[1]).toEqual({ url: 'https://api.github.com/repos/Prim-Spowa/X/contents/package.json?ref=main', accept: 'application/vnd.github.raw+json' });
+    expect(await gh.getFileText('Prim-Spowa/X', 'absent.json')).toBeNull();
+    expect(await new GitHubClient(async () => new Response('{}', { status: 404 }), fakeTokens()).listRootNames('a/b')).toBeNull();
+    await expect(gh.listRootNames('../etc')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(gh.getFileText('a/b', '../secret')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
 });

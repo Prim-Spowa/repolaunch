@@ -46,7 +46,7 @@ Lancer la version compilée : `npm start`.
 Double-clique sur **`creer-executable.cmd`**, ou lance :
 
 ```powershell
-npm run dist         # → release\RepoLaunch-Setup-0.3.0.exe (icône : build/icon.ico)
+npm run dist         # → release\RepoLaunch-Setup-0.4.0.exe (icône : build/icon.ico)
 ```
 
 ## Tests

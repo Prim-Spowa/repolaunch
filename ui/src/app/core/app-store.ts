@@ -4,6 +4,7 @@ import type {
   CustomCommands,
   LogLine,
   PortfolioPreview,
+  ProjectKind,
   ProjectStatus,
   ProjectView,
   PromptRequest,
@@ -55,9 +56,20 @@ export class AppStore {
 
   /** Texte de la barre de recherche (US-09). */
   readonly search = signal('');
+  /** Filtre par type (US-47) : tous, web, CLI ou GitHub Action. */
+  readonly kindFilter = signal<'all' | ProjectKind>('all');
+  readonly kindCounts = computed(() => {
+    const counts: Record<'all' | ProjectKind, number> = { all: 0, web: 0, cli: 0, action: 0 };
+    for (const p of this.projects()) {
+      counts.all++;
+      for (const k of p.kinds) counts[k]++;
+    }
+    return counts;
+  });
   readonly filteredProjects = computed(() => {
     const q = this.search();
-    return this.projects().filter((p) => matchesSearch(p, q));
+    const kind = this.kindFilter();
+    return this.projects().filter((p) => (kind === 'all' || p.kinds.includes(kind)) && matchesSearch(p, q));
   });
 
   readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);

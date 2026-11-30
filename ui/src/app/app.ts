@@ -35,12 +35,12 @@ import { SettingsPanel } from './settings-panel';
           <button class="btn btn-sm" data-testid="open-tools" (click)="store.openTools()">🛠 Outils</button>
           <button class="btn btn-sm btn-ghost" [disabled]="store.loadingProjects()" (click)="store.loadProjects()">Actualiser la liste</button>
           <button class="btn btn-sm btn-ghost" (click)="store.settingsOpen.set(true)" aria-label="Paramètres">⚙ Paramètres</button>
-          <span class="user">
+          <button class="user" data-testid="profile" title="Ouvrir github.com" (click)="store.openExternal('https://github.com/')">
             @if (u.avatarUrl) {
               <img [src]="u.avatarUrl" alt="" width="22" height="22" />
             }
             {{ u.login }}
-          </span>
+          </button>
         </header>
         <main class="main">
           <rl-project-list />

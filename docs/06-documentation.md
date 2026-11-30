@@ -114,7 +114,7 @@ Windows peut afficher sa fenêtre d'autorisation : c'est à toi de l'accepter. L
 
 ## Exécutable (v0.3)
 
-Double-clique sur **`creer-executable.cmd`** dans le dossier du projet. Il compile RepoLaunch et produit `release\RepoLaunch-Setup-0.3.0.exe`, puis ouvre le dossier `release`.
+Double-clique sur **`creer-executable.cmd`** dans le dossier du projet. Il compile RepoLaunch et produit `release\RepoLaunch-Setup-0.4.0.exe`, puis ouvre le dossier `release`.
 
 Lance ce Setup pour installer RepoLaunch :
 - installation pour ton seul compte, sans droits administrateur ;

@@ -248,4 +248,51 @@ describe('App', () => {
     const dialog = el.querySelector('[aria-label="Commandes personnalisées"]')!;
     expect(dialog.textContent).toContain('Type de projet non supporté.');
   });
+
+  it('filtre par type : web, CLI, GitHub Action, combinable avec la recherche (US-47)', async () => {
+    const { el, fixture } = await render();
+    const names = () => [...el.querySelectorAll('.card-name')].map((n) => n.textContent);
+    const click = (id: string) => {
+      el.querySelector<HTMLButtonElement>(`[data-testid="kind-${id}"]`)!.click();
+      fixture.detectChanges();
+    };
+    expect(el.querySelector('[data-testid="kind-cli"]')!.textContent).toContain('3');
+    click('action');
+    expect(names()).toEqual(['FlakeRadar', 'agentgate']); // un dépôt peut être CLI et action à la fois
+    click('cli');
+    expect(names()).toEqual(['mcp-gen', 'FlakeRadar', 'specreview']);
+    const input = el.querySelector<HTMLInputElement>('[data-testid="search"]')!;
+    input.value = 'radar';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names()).toEqual(['FlakeRadar']);
+    click('web');
+    expect(el.querySelector('[data-testid="no-match"]')!.textContent).toContain('Web');
+    click('all');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names()).toHaveLength(9);
+  });
+
+  it('indique si RepoLaunch est à jour, sur sa carte et dans son détail (US-48)', async () => {
+    const { el, fixture, store } = await render();
+    expect(el.querySelector('[data-testid="project-RepoLaunch"] [data-testid="self-update"]')!.textContent).toContain('0.4.0 disponible');
+    store.select('Prim-Spowa/RepoLaunch');
+    fixture.detectChanges();
+    const detail = el.querySelector('[data-testid="self-version"]')!;
+    expect(detail.textContent).toContain('Version 0.3.0');
+    expect(detail.textContent).toContain('creer-executable.cmd');
+    expect(el.querySelector('[data-testid="project-Voxtrait"] [data-testid="self-update"]')).toBeNull();
+  });
+
+  it('un clic sur le profil ouvre github.com (pas la page du profil)', async () => {
+    const opened: string[] = [];
+    api.openExternal = async (url) => void opened.push(url);
+    const { el } = await render();
+    const profile = el.querySelector<HTMLButtonElement>('[data-testid="profile"]')!;
+    expect(profile.textContent).toContain('Prim-Spowa');
+    profile.click();
+    expect(opened).toEqual(['https://github.com/']);
+  });
 });

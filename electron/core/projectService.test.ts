@@ -8,7 +8,7 @@ import { AppError } from './errors';
 import { TokenService, type SecretStore } from './auth/tokenService';
 import { NodeCommandExecutor } from './exec';
 import { GitRunner } from './git/gitRunner';
-import { ProjectService, validateCustom } from './projectService';
+import { ProjectService, validateCustom, type ProjectServiceDeps } from './projectService';
 import { ProcessManager } from './runner/processManager';
 import { UpdateChecker } from './status/updateChecker';
 import { ProjectStore } from './store/projectStore';
@@ -18,7 +18,9 @@ function repo(name: string, cloneUrl = `https://github.com/Prim-Spowa/${name}.gi
   return { id: `Prim-Spowa/${name}`, name, owner: 'Prim-Spowa', description: null, language: 'TypeScript', private: name === 'Portfolio', archived: false, fork: false, defaultBranch: 'main', cloneUrl, htmlUrl: '', pushedAt: null, homepage: null, topics: [] };
 }
 
-async function service(repos: RepoSummary[], notificationsOn = true) {
+type ServiceExtra = Partial<Omit<ProjectServiceDeps, 'github'>> & { github?: Partial<ProjectServiceDeps['github']> };
+
+async function service(repos: RepoSummary[], notificationsOn = true, extra: ServiceExtra = {}) {
   const root = await tempDir('rl-svc-');
   const settings = new SettingsStore(join(root, 'settings.json'));
   await settings.setCloneDir(join(root, 'projets'));
@@ -28,7 +30,8 @@ async function service(repos: RepoSummary[], notificationsOn = true) {
   const statuses: [string, ProjectStatus][] = [];
   const pm = new ProcessManager();
   const svc = new ProjectService({
-    github: { listRepos: async () => repos },
+    ...extra,
+    github: { listRepos: async () => repos, ...extra.github },
     git: new GitRunner(new NodeCommandExecutor(), null),
     projects,
     settings,
@@ -424,5 +427,110 @@ describe('besoins en outils des projets (US-45)', () => {
       ['FlakeRadar', ['git', 'node>=20']],
       ['Inconnu', ['git']],
     ]);
+  });
+});
+
+describe('filtre par type (US-47)', () => {
+  it('cumule web, CLI et action pour un clone, et lit les sujets d’un dépôt non cloné', async () => {
+    const withTopics = { ...repo('Site'), topics: ['website'] };
+    const { svc, root } = await service([repo('FlakeRadar'), repo('Front'), withTopics, repo('Rien')]);
+    await cloned(root, 'FlakeRadar');
+    await writeFile(join(root, 'projets', 'FlakeRadar', 'package.json'), JSON.stringify({ name: 'f', bin: { f: 'a.js' }, scripts: { start: 'node a.js' } }));
+    await writeFile(join(root, 'projets', 'FlakeRadar', 'action.yml'), 'name: f');
+    await cloned(root, 'Front');
+    await writeFile(join(root, 'projets', 'Front', 'package.json'), JSON.stringify({ name: 'front', scripts: { dev: 'vite' } }));
+    const kinds = Object.fromEntries((await svc.list()).map((p) => [p.name, p.kinds]));
+    expect(kinds).toEqual({ FlakeRadar: ['cli', 'action'], Front: ['web'], Site: ['web'], Rien: [] });
+  });
+
+  it('détecte à distance les dépôts non clonés, mémorise selon le dernier push, et prévient l’interface', async () => {
+    const calls: string[] = [];
+    const emitted: string[][][] = [];
+    const files: Record<string, { names: string[]; pkg?: object }> = {
+      'Prim-Spowa/Action': { names: ['action.yml', 'README.md'] },
+      'Prim-Spowa/Cli': { names: ['package.json'], pkg: { bin: { c: 'x.js' } } },
+      'Prim-Spowa/Site': { names: ['package.json'], pkg: { dependencies: { astro: '^5' } } },
+    };
+    const gh: ServiceExtra['github'] = {
+      listRootNames: async (id) => {
+        calls.push(`root:${id}`);
+        return files[id]?.names ?? null;
+      },
+      getFileText: async (id) => JSON.stringify(files[id]?.pkg ?? {}),
+    };
+    const repos = ['Action', 'Cli', 'Site', 'Vide'].map((n) => ({ ...repo(n), pushedAt: '2026-11-01T00:00:00Z' }));
+    const { svc, projects } = await service(repos, true, {
+      github: gh,
+      emitProjects: (list) => void emitted.push(list.map((p) => [p.name, ...p.kinds].slice(0) as unknown as string[]).map((a) => a)),
+    });
+    await svc.refresh();
+    await (svc as unknown as { kindsRun: Promise<void> | null }).kindsRun;
+    const byName = Object.fromEntries((await svc.list()).map((p) => [p.name, p.kinds]));
+    expect(byName).toEqual({ Action: ['action'], Cli: ['cli'], Site: ['web'], Vide: [] });
+    expect(emitted.length).toBeGreaterThan(0);
+    expect((await projects.get('Prim-Spowa/Cli')).kindsAt).toBe('2026-11-01T00:00:00Z');
+
+    // Aucun push depuis : pas de nouvel appel GitHub (le dépôt vide, lui, est retenté).
+    calls.length = 0;
+    await svc.refresh();
+    await (svc as unknown as { kindsRun: Promise<void> | null }).kindsRun;
+    expect(calls).toEqual(['root:Prim-Spowa/Vide']);
+  });
+
+  it('s’arrête sur une limite d’appels sans casser la liste', async () => {
+    const gh: ServiceExtra['github'] = {
+      listRootNames: async () => {
+        throw new AppError('RATE_LIMIT', 'limite');
+      },
+      getFileText: async () => null,
+    };
+    const { svc } = await service([repo('A'), repo('B')], true, { github: gh, emitProjects: () => undefined });
+    await expect(svc.refresh()).resolves.toHaveLength(2);
+  });
+});
+
+describe('RepoLaunch est-il à jour ? (US-48)', () => {
+  const pkg = (version: string) => JSON.stringify({ name: 'repolaunch', version });
+  async function self(installed: string, remote: () => Promise<string | null>) {
+    const emitted: unknown[] = [];
+    const ctx = await service([repo('RepoLaunch'), repo('Autre')], true, {
+      appVersion: installed,
+      github: { getFileText: async () => remote() },
+      emitProjects: (l) => void emitted.push(l),
+    });
+    return { ...ctx, emitted };
+  }
+  const selfOf = async (svc: ProjectService) => (await svc.list()).find((p) => p.name === 'RepoLaunch')!.selfUpdate;
+
+  it('signale une version plus récente sur GitHub, même sans clone', async () => {
+    const { svc, emitted } = await self('0.3.0', async () => pkg('0.4.0'));
+    expect(await selfOf(svc)).toBeNull(); // pas encore vérifié
+    await svc.checkAll();
+    expect(await selfOf(svc)).toMatchObject({ installed: '0.3.0', latest: '0.4.0', state: 'behind' });
+    expect((await svc.list()).find((p) => p.name === 'Autre')!.selfUpdate).toBeNull();
+    expect(emitted.length).toBeGreaterThan(0);
+  });
+
+  it('à jour, ou en avance sur GitHub', async () => {
+    const a = await self('0.3.0', async () => pkg('0.3.0'));
+    await a.svc.checkAll();
+    expect((await selfOf(a.svc))!.state).toBe('upToDate');
+    const b = await self('0.5.0', async () => pkg('0.4.0'));
+    await b.svc.checkAll();
+    expect((await selfOf(b.svc))!.state).toBe('ahead');
+  });
+
+  it('état inconnu (sans erreur) si GitHub est injoignable ou le fichier illisible', async () => {
+    const a = await self('0.3.0', async () => {
+      throw new AppError('NETWORK', 'Impossible de joindre GitHub.');
+    });
+    await a.svc.checkAll();
+    expect(await selfOf(a.svc)).toMatchObject({ state: 'unknown', latest: null, error: 'Impossible de joindre GitHub.' });
+    const b = await self('0.3.0', async () => 'pas du json');
+    await b.svc.checkAll();
+    expect((await selfOf(b.svc))!.state).toBe('unknown');
+    const c = await self('0.3.0', async () => null);
+    await c.svc.checkAll();
+    expect((await selfOf(c.svc))!.state).toBe('unknown');
   });
 });

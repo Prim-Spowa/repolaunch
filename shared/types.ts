@@ -42,6 +42,20 @@ export interface ProjectStatus {
   error?: string;
 }
 
+/** Type de projet pour le filtre de la liste : un dépôt peut en cumuler plusieurs. */
+export type ProjectKind = 'web' | 'cli' | 'action';
+
+/** Version de RepoLaunch installée comparée à celle de GitHub (US-48). */
+export interface SelfUpdateInfo {
+  installed: string;
+  /** Version du package.json de la branche par défaut sur GitHub ; null si indéterminée. */
+  latest: string | null;
+  state: 'upToDate' | 'behind' | 'ahead' | 'unknown';
+  checkedAt: string;
+  /** Message si GitHub n'a pas pu être interrogé. */
+  error?: string;
+}
+
 export type RunState = 'stopped' | 'preparing' | 'running' | 'failed';
 
 /** Projet = dépôt GitHub + état local (US-08). */
@@ -63,6 +77,10 @@ export interface ProjectView extends RepoSummary {
   inPortfolio: boolean;
   /** Vrai si ce dépôt est le Portfolio lui-même (US-40). */
   isPortfolio: boolean;
+  /** Types détectés (web, CLI, GitHub Action) : sert au filtre (US-47). */
+  kinds: ProjectKind[];
+  /** Pour RepoLaunch lui-même : version installée vs GitHub (US-48), sinon null. */
+  selfUpdate: SelfUpdateInfo | null;
 }
 
 /** Aperçu d'une mise à jour du portfolio (US-39). */

@@ -169,6 +169,8 @@ function bootstrap(): void {
     checker: new UpdateChecker(git),
     notifier: new ElectronNotifier(() => mainWindow),
     emitStatus: (projectId, status) => send('status:update', { projectId, status }),
+    appVersion: app.getVersion(),
+    emitProjects: (list) => send('projects:changed', list),
   });
 
   /** Après connexion (ou au démarrage si déjà connecté) : liste puis vérification (US-31). */

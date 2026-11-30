@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, viewChild } from '@angular/core';
-import { describeStatus, relativeDate, runStateLabel, statusTone } from '../../../shared/format';
+import { KIND_LABELS, describeSelfUpdate, describeStatus, relativeDate, runStateLabel, selfUpdateTone, statusTone } from '../../../shared/format';
+import type { ProjectKind } from '../../../shared/types';
 import { AppStore } from './core/app-store';
 
 /** Liste des projets (US-07, US-08) : une carte par dépôt, avec type, statut et état d'exécution. */
@@ -23,6 +24,17 @@ import { AppStore } from './core/app-store';
         <span class="muted small search-count">{{ store.filteredProjects().length }} / {{ store.projects().length }}</span>
       }
     </div>
+    <div class="kind-filter" role="group" aria-label="Filtrer par type">
+      @for (k of kinds; track k.id) {
+        <button
+          class="kind-chip"
+          [class.active]="store.kindFilter() === k.id"
+          [attr.aria-pressed]="store.kindFilter() === k.id"
+          [attr.data-testid]="'kind-' + k.id"
+          (click)="store.kindFilter.set(k.id)"
+        >{{ k.label }} <span class="kind-count">{{ store.kindCounts()[k.id] }}</span></button>
+      }
+    </div>
     <nav class="project-list" aria-label="Projets">
       @if (store.loadingProjects() && store.projects().length === 0) {
         <p class="muted pad"><span class="spinner"></span> Chargement de tes dépôts…</p>
@@ -34,7 +46,9 @@ import { AppStore } from './core/app-store';
         </div>
       }
       @if (store.projects().length > 0 && store.filteredProjects().length === 0) {
-        <p class="muted pad" data-testid="no-match">Aucun projet ne correspond à « {{ store.search() }} ».</p>
+        <p class="muted pad" data-testid="no-match">
+          Aucun projet ne correspond{{ store.search() ? ' à « ' + store.search() + ' »' : '' }}{{ store.kindFilter() !== 'all' ? ' dans le filtre ' + kindLabel(store.kindFilter()) : '' }}.
+        </p>
       }
       @for (p of store.filteredProjects(); track p.id) {
         <button
@@ -79,6 +93,9 @@ import { AppStore } from './core/app-store';
             } @else {
               <span class="badge muted">Non cloné</span>
             }
+            @if (p.selfUpdate; as u) {
+              <span class="badge" [class]="'badge ' + selfUpdateTone(u)" data-testid="self-update" [title]="u.error ?? ''">{{ describeSelfUpdate(u) }}</span>
+            }
           </div>
         </button>
       }
@@ -91,6 +108,17 @@ export class ProjectList {
   protected readonly statusTone = statusTone;
   protected readonly relativeDate = relativeDate;
   protected readonly runStateLabel = runStateLabel;
+  protected readonly describeSelfUpdate = describeSelfUpdate;
+  protected readonly selfUpdateTone = selfUpdateTone;
+  protected readonly kinds: { id: 'all' | ProjectKind; label: string }[] = [
+    { id: 'all', label: 'Tous' },
+    { id: 'web', label: KIND_LABELS.web },
+    { id: 'cli', label: KIND_LABELS.cli },
+    { id: 'action', label: KIND_LABELS.action },
+  ];
+  protected kindLabel(k: 'all' | ProjectKind): string {
+    return k === 'all' ? '' : KIND_LABELS[k];
+  }
   private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
 
   /** Ctrl+K (ou Ctrl+F) : place le curseur dans la recherche. */

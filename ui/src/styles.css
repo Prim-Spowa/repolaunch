@@ -74,7 +74,8 @@ textarea.input { resize: vertical; }
 .boot { height: 100vh; display: grid; place-items: center; }
 .shell { height: 100vh; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
-.user { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.user { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; background: none; border: 1px solid transparent; border-radius: 99px; padding: 3px 8px 3px 4px; cursor: pointer; font-family: inherit; }
+.user:hover, .user:focus-visible { color: var(--text); border-color: var(--line); }
 .user img { border-radius: 50%; }
 .main { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; }
 
@@ -84,6 +85,11 @@ rl-project-list > .project-list { flex: 1; }
 rl-project-list { border-right: 1px solid var(--line); }
 .search { padding: 10px 8px 2px; position: relative; }
 .search .input { padding-right: 56px; }
+.kind-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 2px; }
+.kind-chip { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; font-family: inherit; }
+.kind-chip:hover { color: var(--text); }
+.kind-chip.active { color: var(--text); border-color: var(--accent); background: rgba(61, 220, 132, 0.12); }
+.kind-count { opacity: 0.7; margin-left: 2px; }
 .search-count { position: absolute; right: 18px; top: 18px; }
 rl-project-detail > .detail { flex: 1; }
 

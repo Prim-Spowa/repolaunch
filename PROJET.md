@@ -4,6 +4,13 @@ Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic l
 Signale les projets à jour / en retard.
 
 ## Étape en cours
+**v0.4 développée le 30/11/2026, recette à faire** (spécification : docs/09-evolution-v0.4.md)
+- ST-20 filtre par type (web, CLI, GitHub Action), détecté aussi à distance pour les dépôts non clonés
+- ST-21 vérification de RepoLaunch lui-même (version installée vs package.json sur GitHub), même sans clone
+- ST-22 clic sur le profil → https://github.com/
+- Rappel : incrémenter `version` dans package.json à chaque livraison, sinon la vérification ne voit pas la mise à jour.
+
+Précédemment :
 **v0.3 livrée et validée le 30/11/2026** : installateur `RepoLaunch-Setup-0.3.0.exe` généré sur le PC d'Ali, code publié sur GitHub (Prim-Spowa/repolaunch, branche main) (spécification : docs/08-evolution-v0.3.md)
 - ST-16 recherche, ST-17 bouton VS Code, ST-18 panneau Outils (winget, projets impactés, mise à jour confirmée),
   ST-19 exécutable (icône depuis le logo ▶, NSIS, creer-executable.cmd)
@@ -55,6 +62,6 @@ v0.1.1 livrée et validée sur le PC d'Ali le 29/11/2026 (installer.cmd, Node 24
 ## Prochaines actions
 - Créer le dépôt Prim-Spowa/RepoLaunch et pousser l'historique (`git remote add origin … && git push -u origin main`)
 - Recette sur le PC Windows : création de la GitHub App, lancement des 10 dépôts, `npm run dist`
-- Stories suivantes : US-26 (Unity), US-29 (FFmpeg déclaratif), US-09 (recherche/filtres), US-16 (préparation incrémentale),
+- Stories suivantes : US-26 (Unity), US-29 (FFmpeg déclaratif), US-16 (préparation incrémentale),
   US-20 (confirmation à la fermeture), US-05 (jeton de secours), US-11 (liste hors ligne)
 - Nouvelles recettes quand de nouvelles stacks apparaîtront (Angular, Spring Boot, Python)

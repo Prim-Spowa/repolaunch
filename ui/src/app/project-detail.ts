@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { describeStatus, runStateLabel, statusTone } from '../../../shared/format';
+import { describeSelfUpdate, describeStatus, runStateLabel, selfUpdateTone, statusTone } from '../../../shared/format';
 import type { StepState } from '../../../shared/types';
 import { AppStore } from './core/app-store';
 
@@ -60,6 +60,20 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
         </div>
         @if (p.isSelf) {
           <p class="note small" data-testid="self-note">{{ selfMessage }} La vérification et la mise à jour restent possibles.</p>
+          @if (p.selfUpdate; as u) {
+            <p class="small" data-testid="self-version">
+              <span class="badge" [class]="'badge ' + selfUpdateTone(u)">{{ describeSelfUpdate(u) }}</span>
+              @if (u.state === 'behind') {
+                <span class="muted">
+                  Pour passer à la {{ u.latest }} : récupère les nouveautés (git pull dans le dossier de RepoLaunch, ou « Mettre à jour » ci-dessus s'il est cloné ici),
+                  puis relance <span class="mono">creer-executable.cmd</span>.
+                </span>
+              }
+              @if (u.error) {
+                <span class="warn-text">{{ u.error }}</span>
+              }
+            </p>
+          }
         }
 
         @if (!p.isPortfolio) {
@@ -138,6 +152,8 @@ export class ProjectDetail {
   protected readonly icon = STEP_ICON;
   protected readonly selfMessage = "C'est RepoLaunch lui-même : l'application est déjà en cours d'utilisation, elle ne peut pas se relancer.";
   protected readonly describeStatus = describeStatus;
+  protected readonly describeSelfUpdate = describeSelfUpdate;
+  protected readonly selfUpdateTone = selfUpdateTone;
   protected readonly statusTone = statusTone;
   protected readonly runStateLabel = runStateLabel;
   protected readonly channel = signal<string | null>(null);

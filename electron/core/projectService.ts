@@ -1,19 +1,22 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
-import type { CustomCommands, PortfolioPreview, ProjectStatus, ProjectView, RepoSummary, RunState } from '../../shared/types';
+import semver from 'semver';
+import type { CustomCommands, PortfolioPreview, ProjectKind, ProjectStatus, ProjectView, RepoSummary, RunState, SelfUpdateInfo } from '../../shared/types';
 import { detectFormat, detectPortfolioFile, formatJson, mergePortfolio } from './portfolio/portfolio';
 import { AppError } from './errors';
 import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
 import { isSelfProject, isSelfRepoName } from './selfGuard';
 import { loadProjectContext } from './recipes/context';
+import { classifyFiles, classifyMetadata, mergeKinds } from './recipes/kinds';
+import type { PackageJson } from './recipes/types';
 import { detectedTypeLabel, resolvePlan } from './recipes/registry';
 import type { ProjectRequirements } from './tools/toolsService';
 import { clonePath, isInside, type LaunchPipeline } from './runner/launchPipeline';
 import type { ProcessManager } from './runner/processManager';
 import type { UpdateChecker } from './status/updateChecker';
-import { newsSince } from './status/updateChecker';
+import { mapLimit, newsSince } from './status/updateChecker';
 import type { ProjectStore } from './store/projectStore';
 import type { SettingsStore } from './store/settingsStore';
 
@@ -22,7 +25,11 @@ export interface Notifier {
 }
 
 export interface ProjectServiceDeps {
-  github: Pick<GitHubClient, 'listRepos'>;
+  github: Pick<GitHubClient, 'listRepos'> & Partial<Pick<GitHubClient, 'listRootNames' | 'getFileText'>>;
+  /** Version de l'application en cours d'exécution (package.json), pour la vérification de RepoLaunch (US-48). */
+  appVersion?: string;
+  /** Pousse la liste à l'interface quand elle change en arrière-plan (types détectés, version de RepoLaunch). */
+  emitProjects?(list: ProjectView[]): void;
   git: Pick<GitRunner, 'run'>;
   vscode?: { open(dir: string): void };
   projects: ProjectStore;
@@ -76,11 +83,14 @@ export class ProjectService {
   private readonly statuses = new Map<string, ProjectStatus>();
   private readonly runStates = new Map<string, RunState>();
   private checkAllRun: Promise<void> | null = null;
+  private kindsRun: Promise<void> | null = null;
+  private selfUpdate: { repoId: string; info: SelfUpdateInfo } | null = null;
 
   constructor(private readonly d: ProjectServiceDeps) {}
 
   async refresh(): Promise<ProjectView[]> {
     this.repos = await this.d.github.listRepos();
+    void this.detectRemoteKinds();
     return this.list();
   }
 
@@ -95,10 +105,14 @@ export class ProjectService {
       const workdir = state.workdir ?? '';
       let detectedType: string | null = null;
       let isSelf = isSelfRepoName(repo.name);
+      let kinds = mergeKinds(classifyMetadata(repo), state.kinds ?? []);
       if (localPath) {
         try {
-          isSelf ||= isSelfProject(loadProjectContext(localPath, repo.name));
-          detectedType = detectedTypeLabel(loadProjectContext(join(localPath, workdir), repo.name), state.custom);
+          const root = loadProjectContext(localPath, repo.name);
+          const run = loadProjectContext(join(localPath, workdir), repo.name);
+          isSelf ||= isSelfProject(root);
+          detectedType = detectedTypeLabel(run, state.custom);
+          kinds = mergeKinds(classifyMetadata(repo), classifyFiles(root), classifyFiles(run));
         } catch {
           detectedType = null;
         }
@@ -116,6 +130,8 @@ export class ProjectService {
         isSelf,
         inPortfolio: !!state.inPortfolio && repo.id !== portfolioId,
         isPortfolio: repo.id === portfolioId,
+        kinds,
+        selfUpdate: this.selfUpdate?.repoId === repo.id ? this.selfUpdate.info : null,
       };
     });
   }
@@ -144,6 +160,7 @@ export class ProjectService {
   }
 
   private async doCheckAll(): Promise<void> {
+    await this.checkSelf();
     const targets = await this.clonedTargets();
     const results = await this.d.checker.checkAll(targets, (id, r) => {
       this.statuses.set(id, r.status);
@@ -161,6 +178,89 @@ export class ProjectService {
         'RepoLaunch : nouveautés sur GitHub',
         names.length === 1 ? `${names[0]} a reçu de nouveaux commits.` : `${names.join(', ')} ont reçu de nouveaux commits.`,
       );
+    }
+  }
+
+  /**
+   * Vérifie si RepoLaunch est à jour (US-48), même s'il n'est pas cloné et ne peut pas être lancé :
+   * compare la version installée à celle du package.json de la branche par défaut sur GitHub.
+   * Ne lève jamais d'erreur : un échec (hors ligne…) donne l'état « inconnu ».
+   */
+  async checkSelf(): Promise<void> {
+    const installed = this.d.appVersion;
+    const repo = this.repos.find((r) => isSelfRepoName(r.name));
+    if (!installed || !repo || !this.d.github.getFileText) return;
+    const info = await this.compareSelf(repo, installed, this.d.github.getFileText.bind(this.d.github));
+    this.selfUpdate = { repoId: repo.id, info };
+    this.d.emitProjects?.(await this.list());
+  }
+
+  private async compareSelf(
+    repo: RepoSummary,
+    installed: string,
+    getFileText: NonNullable<ProjectServiceDeps['github']['getFileText']>,
+  ): Promise<SelfUpdateInfo> {
+    const base = { installed, checkedAt: new Date().toISOString() };
+    try {
+      const text = await getFileText(repo.id, 'package.json', repo.defaultBranch);
+      const latest = text ? (JSON.parse(text) as PackageJson & { version?: string }).version : undefined;
+      if (!latest || !semver.valid(latest) || !semver.valid(installed)) {
+        return { ...base, latest: latest ?? null, state: 'unknown', error: 'Version de RepoLaunch introuvable sur GitHub.' };
+      }
+      const cmp = semver.compare(latest, installed);
+      return { ...base, latest, state: cmp > 0 ? 'behind' : cmp < 0 ? 'ahead' : 'upToDate' };
+    } catch (err) {
+      return { ...base, latest: null, state: 'unknown', error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  /**
+   * Détecte en arrière-plan le type (web, CLI, action) des dépôts non clonés en lisant leur racine
+   * et leur package.json sur GitHub. Le résultat est mémorisé tant que le dépôt n'a pas reçu de push.
+   */
+  private detectRemoteKinds(): Promise<void> {
+    const { listRootNames, getFileText } = this.d.github;
+    if (!listRootNames || !getFileText || !this.d.emitProjects) return Promise.resolve();
+    this.kindsRun ??= this.doDetectRemoteKinds(listRootNames.bind(this.d.github), getFileText.bind(this.d.github)).finally(() => {
+      this.kindsRun = null;
+    });
+    return this.kindsRun;
+  }
+
+  private async doDetectRemoteKinds(
+    listRootNames: NonNullable<ProjectServiceDeps['github']['listRootNames']>,
+    getFileText: NonNullable<ProjectServiceDeps['github']['getFileText']>,
+  ): Promise<void> {
+    try {
+      const states = await this.d.projects.all();
+      const todo = (await this.list()).filter((p) => !p.localPath && states[p.id]?.kindsAt !== (p.pushedAt ?? ''));
+      let stop = false;
+      let changed = false;
+      await mapLimit(todo, 4, async (p) => {
+        if (stop) return;
+        try {
+          const names = await listRootNames(p.id);
+          if (names === null) return; // dépôt vide ou inaccessible : on réessaiera
+          let pkg: PackageJson | null = null;
+          if (names.includes('package.json')) {
+            try {
+              pkg = JSON.parse((await getFileText(p.id, 'package.json', p.defaultBranch)) ?? 'null') as PackageJson | null;
+            } catch {
+              pkg = null;
+            }
+          }
+          const kinds = classifyFiles({ pkg, exists: (rel) => names.includes(rel) });
+          await this.d.projects.patch(p.id, { kinds, kindsAt: p.pushedAt ?? '' });
+          changed = true;
+        } catch (err) {
+          // Limite d'appels ou session expirée : inutile d'insister, on reprendra à la prochaine actualisation.
+          const code = err instanceof AppError ? err.code : '';
+          if (code === 'RATE_LIMIT' || code === 'AUTH_REQUIRED' || code === 'NETWORK') stop = true;
+        }
+      });
+      if (changed) this.d.emitProjects?.(await this.list());
+    } catch {
+      // Détection facultative : la liste reste utilisable avec les sujets (topics) du dépôt.
     }
   }
 

@@ -1,4 +1,4 @@
-import type { ProjectStatus, RunState } from './types';
+import type { ProjectKind, ProjectStatus, RunState, SelfUpdateInfo } from './types';
 
 /** Fonctions de présentation partagées par le main et l'interface (aucune dépendance). */
 
@@ -88,4 +88,25 @@ export function matchesSearch(
   if (words.length === 0) return true;
   const haystack = normalizeSearch([p.name, p.description, p.language, p.detectedType].filter(Boolean).join(' '));
   return words.every((w) => haystack.includes(w));
+}
+
+export const KIND_LABELS: Record<ProjectKind, string> = { web: 'Web', cli: 'CLI', action: 'GitHub Action' };
+
+/** Libellé de la version de RepoLaunch (US-48), ex. « Version 0.3.0 · 0.4.0 disponible ». */
+export function describeSelfUpdate(u: SelfUpdateInfo): string {
+  switch (u.state) {
+    case 'upToDate':
+      return `Version ${u.installed} · à jour`;
+    case 'behind':
+      return `Version ${u.installed} · ${u.latest} disponible`;
+    case 'ahead':
+      return `Version ${u.installed} · plus récente que GitHub (${u.latest})`;
+    default:
+      return `Version ${u.installed} · vérification impossible`;
+  }
+}
+
+export function selfUpdateTone(u: SelfUpdateInfo | null): 'ok' | 'warn' | 'danger' | 'muted' {
+  if (!u) return 'muted';
+  return u.state === 'upToDate' ? 'ok' : u.state === 'behind' ? 'warn' : 'muted';
 }

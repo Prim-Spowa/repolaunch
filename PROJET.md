@@ -4,7 +4,7 @@ Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic l
 Signale les projets à jour / en retard.
 
 ## Étape en cours
-**v0.3 développée le 30/11/2026, à recetter sur le PC d'Ali** (spécification : docs/08-evolution-v0.3.md)
+**v0.3 livrée et validée le 30/11/2026** : installateur `RepoLaunch-Setup-0.3.0.exe` généré sur le PC d'Ali, code publié sur GitHub (Prim-Spowa/repolaunch, branche main) (spécification : docs/08-evolution-v0.3.md)
 - ST-16 recherche, ST-17 bouton VS Code, ST-18 panneau Outils (winget, projets impactés, mise à jour confirmée),
   ST-19 exécutable (icône depuis le logo ▶, NSIS, creer-executable.cmd)
 - Corrigé pendant la v0.3 : le CSS ne se chargeait pas dans la version compilée (CSS critique d'Angular chargé par

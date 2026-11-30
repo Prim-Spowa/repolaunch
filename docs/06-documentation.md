@@ -93,6 +93,39 @@ Le point coloré devant le nom indique l'état d'exécution :
 
 Plusieurs projets peuvent tourner en même temps. Si deux projets veulent le même port, l'étape **Lancement** passe en échec avec un message qui le dit.
 
+## Rechercher, ouvrir dans VS Code (v0.3)
+
+- **Recherche :** la barre au-dessus de la liste filtre les projets sur le nom, la description, le langage ou le type, sans tenir compte des majuscules ni des accents. Tous les mots tapés doivent correspondre. **Ctrl+K** place le curseur dans la barre, **Échap** la vide.
+- **⌨ VS Code**, à côté de Lancer : ouvre le **dossier de lancement** du projet dans VS Code, c'est-à-dire le sous-dossier « Lancé depuis » s'il y en a un, sinon la racine. Le bouton est grisé tant que le projet n'est pas cloné. Si VS Code est absent, un message propose de l'installer depuis le panneau Outils.
+
+## Panneau Outils (v0.3)
+
+**🛠 Outils**, dans la barre du haut, affiche pour Git, Node.js (avec la version de npm), Docker Desktop et VS Code :
+- la version installée ;
+- l'état : **À jour**, **Mise à jour : x.y.z**, **Non installé**, ou **inconnue** si winget est absent ;
+- les **projets concernés** : chaque projet cloné qui en a besoin, avec sa version demandée (ex. `>=20`). ✓ ou ✕ indique s'il reste compatible avec la version disponible.
+
+Le bouton **Mettre à jour vers x.y.z** (ou **Installer**) ouvre une confirmation qui :
+- rappelle la commande winget ;
+- signale les projets qui deviendraient **incompatibles** ;
+- reste **bloquée tant qu'un projet concerné tourne**. Arrête-le d'abord.
+
+Windows peut afficher sa fenêtre d'autorisation : c'est à toi de l'accepter. Les versions sont relues après la mise à jour.
+
+## Exécutable (v0.3)
+
+Double-clique sur **`creer-executable.cmd`** dans le dossier du projet. Il compile RepoLaunch et produit `release\RepoLaunch-Setup-0.3.0.exe`, puis ouvre le dossier `release`.
+
+Lance ce Setup pour installer RepoLaunch :
+- installation pour ton seul compte, sans droits administrateur ;
+- dossier d'installation modifiable ;
+- raccourcis **Bureau** et **menu Démarrer**, avec l'icône RepoLaunch ;
+- désinstallation depuis *Paramètres Windows → Applications*.
+
+La version installée reprend ta session, ton Client ID et tes réglages : ils sont rangés dans `%APPDATA%\RepoLaunch`.
+
+> L'exécutable n'est pas signé numériquement. Au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » : clique sur *Informations complémentaires* → *Exécuter quand même*.
+
 ## Dossiers d'un projet (v0.2)
 
 Le détail d'un projet affiche deux lignes :

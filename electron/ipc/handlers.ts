@@ -3,6 +3,8 @@ import type { CustomCommands, Settings } from '../../shared/types';
 import type { AuthController } from '../core/auth/authController';
 import { AppError, toErrorShape } from '../core/errors';
 import type { ProjectService } from '../core/projectService';
+import type { ToolsService } from '../core/tools/toolsService';
+import type { ToolId } from '../../shared/types';
 import type { ProcessManager } from '../core/runner/processManager';
 import type { SettingsStore } from '../core/store/settingsStore';
 import type { PromptBroker } from './promptBroker';
@@ -10,6 +12,7 @@ import type { PromptBroker } from './promptBroker';
 export interface HandlerDeps {
   auth: AuthController;
   projects: ProjectService;
+  tools?: ToolsService;
   pm: ProcessManager;
   settings: SettingsStore;
   prompts: PromptBroker;
@@ -72,6 +75,16 @@ export function createHandlers(d: HandlerDeps): Record<InvokeChannel, Handler> {
     'projects.setInPortfolio': (id, value) => {
       if (typeof value !== 'boolean') throw new AppError('INVALID_INPUT', 'Valeur invalide.');
       return d.projects.setInPortfolio(str(id, 'Projet'), value);
+    },
+    'projects.openInVsCode': (id) => d.projects.openInVsCode(str(id, 'Projet')),
+    'tools.list': async () => {
+      if (!d.tools) throw new AppError('NOT_FOUND', 'Panneau Outils indisponible.');
+      return d.tools.list();
+    },
+    'tools.update': async (id) => {
+      if (!d.tools) throw new AppError('NOT_FOUND', 'Panneau Outils indisponible.');
+      if (!['git', 'node', 'docker', 'vscode'].includes(id as string)) throw new AppError('INVALID_INPUT', 'Outil inconnu.');
+      return d.tools.update(id as ToolId);
     },
     'portfolio.preview': () => d.projects.portfolioPreview(),
     'portfolio.write': () => d.projects.portfolioWrite(),

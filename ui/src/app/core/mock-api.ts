@@ -1,5 +1,5 @@
 import type { RepoLaunchApi, RepoLaunchEvents } from '../../../../shared/ipc-contract';
-import type { AuthState, CustomCommands, LogLine, ProjectStatus, ProjectView, Settings } from '../../../../shared/types';
+import type { AuthState, CustomCommands, LogLine, ProjectStatus, ProjectView, Settings, ToolInfo } from '../../../../shared/types';
 
 /**
  * API simulée utilisée quand l'interface tourne hors d'Electron (`ng serve` dans un navigateur,
@@ -78,6 +78,21 @@ export function createMockApi(): RepoLaunchApi {
     return out;
   };
   const custom: Record<string, CustomCommands> = {};
+  const tools: ToolInfo[] = [
+    { id: 'git', label: 'Git', installed: true, version: '2.51.0', details: null, available: null, updateKnown: true, manualUrl: 'https://git-scm.com', installCommand: 'winget upgrade --id Git.Git -e', impacted: [
+      { projectId: 'Prim-Spowa/Voxtrait', name: 'Voxtrait', range: null, running: true, compatible: null },
+      { projectId: 'Prim-Spowa/mcp-gen', name: 'mcp-gen', range: null, running: false, compatible: null },
+      { projectId: 'Prim-Spowa/FlakeRadar', name: 'FlakeRadar', range: null, running: false, compatible: null },
+    ] },
+    { id: 'node', label: 'Node.js', installed: true, version: '24.11.1', details: 'npm 11.6.2', available: '24.12.0', updateKnown: true, manualUrl: 'https://nodejs.org', installCommand: 'winget upgrade --id OpenJS.NodeJS.LTS -e', impacted: [
+      { projectId: 'Prim-Spowa/mcp-gen', name: 'mcp-gen', range: '>=20', running: false, compatible: true },
+      { projectId: 'Prim-Spowa/FlakeRadar', name: 'FlakeRadar', range: '^22', running: false, compatible: false },
+    ] },
+    { id: 'docker', label: 'Docker Desktop', installed: false, version: null, details: null, available: null, updateKnown: true, manualUrl: 'https://docs.docker.com', installCommand: 'winget install --id Docker.DockerDesktop -e', impacted: [
+      { projectId: 'Prim-Spowa/Voxtrait', name: 'Voxtrait', range: null, running: true, compatible: null },
+    ] },
+    { id: 'vscode', label: 'VS Code', installed: true, version: '1.106.2', details: null, available: null, updateKnown: true, manualUrl: 'https://code.visualstudio.com', installCommand: 'winget upgrade --id Microsoft.VisualStudioCode -e', impacted: [] },
+  ];
   // Démos visuelles hors Electron : #connexion, #plan, #installation.
   const demo = typeof location !== 'undefined' ? location.hash : '';
   if (demo === '#connexion') auth = { state: 'signedOut', clientIdConfigured: true };
@@ -178,6 +193,7 @@ export function createMockApi(): RepoLaunchApi {
         if (proj) proj.workdir = 'frontend';
         return true;
       },
+      openInVsCode: async () => undefined,
       setInPortfolio: async (id, value) => {
         const proj = projects.find((x) => x.id === id);
         if (proj) proj.inPortfolio = value;
@@ -185,6 +201,14 @@ export function createMockApi(): RepoLaunchApi {
       resetWorkdir: async (id) => {
         const proj = projects.find((x) => x.id === id);
         if (proj) proj.workdir = '';
+      },
+    },
+    tools: {
+      list: async () => tools,
+      update: async (id) => {
+        const t = tools.find((x) => x.id === id);
+        if (t) Object.assign(t, { installed: true, version: t.available ?? '1.0.0', available: null });
+        return tools;
       },
     },
     portfolio: {

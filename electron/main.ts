@@ -20,6 +20,8 @@ import { LaunchPipeline } from './core/runner/launchPipeline';
 import { ProcessManager } from './core/runner/processManager';
 import { LoggingTerminalLauncher, WindowsTerminalLauncher } from './core/runner/terminal';
 import { UpdateChecker } from './core/status/updateChecker';
+import { VsCodeOpener, findVsCode } from './core/tools/vscode';
+import { ToolsService } from './core/tools/toolsService';
 import { ProjectStore } from './core/store/projectStore';
 import { SettingsStore } from './core/store/settingsStore';
 import { createHandlers, invokeSafely } from './ipc/handlers';
@@ -89,6 +91,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     title: 'RepoLaunch',
+    icon: join(__dirname, 'icon.png'),
     backgroundColor: '#0f1115',
     show: false,
     autoHideMenuBar: true,
@@ -158,6 +161,7 @@ function bootstrap(): void {
   projectService = new ProjectService({
     github,
     git,
+    vscode: new VsCodeOpener(() => findVsCode(prereqs.env())),
     projects,
     settings,
     pm,
@@ -198,9 +202,17 @@ function bootstrap(): void {
   };
   void updateRefresher();
 
+  const tools = new ToolsService({
+    exec,
+    prereqs,
+    projects: () => projectService.requirements(),
+    findVsCode: () => findVsCode(prereqs.env()),
+  });
+
   const handlers = createHandlers({
     auth,
     projects: projectService,
+    tools,
     pm,
     settings,
     prompts,

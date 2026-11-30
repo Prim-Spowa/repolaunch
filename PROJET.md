@@ -4,6 +4,13 @@ Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic l
 Signale les projets à jour / en retard.
 
 ## Étape en cours
+**v0.3 développée le 30/11/2026, à recetter sur le PC d'Ali** (spécification : docs/08-evolution-v0.3.md)
+- ST-16 recherche, ST-17 bouton VS Code, ST-18 panneau Outils (winget, projets impactés, mise à jour confirmée),
+  ST-19 exécutable (icône depuis le logo ▶, NSIS, creer-executable.cmd)
+- Corrigé pendant la v0.3 : le CSS ne se chargeait pas dans la version compilée (CSS critique d'Angular chargé par
+  un attribut onload, bloqué par la CSP) → inlineCritical désactivé ; vérifié en lançant la version empaquetée.
+
+Précédemment :
 **v0.2 livrée sur le PC d'Ali le 30/11/2026, recette à faire** (spécification : docs/07-evolution-v0.2.md)
 - ST-13 (garde-fou d'auto-lancement) et ST-14 (emplacement du clone, sous-dossier de lancement) : faits le 30/11/2026
 - ST-15 (bouton « Mettre à jour le portfolio ») : fait le 30/11/2026, d'après le format réel de

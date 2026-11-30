@@ -79,6 +79,12 @@ describe('PrereqService.install', () => {
     expect(calls.some((c) => c.args[0] === 'upgrade')).toBe(true);
   });
 
+  it('mise à jour d’un outil installé : upgrade d’abord, install en secours', async () => {
+    const { exec, calls } = fakeExec((file, args) => (file === 'winget' && args[0] === 'upgrade' ? { code: 1 } : {}));
+    await new PrereqService(exec, 'win32').wingetInstall('Microsoft.VisualStudioCode', 'VS Code', 'https://x', true);
+    expect(calls.filter((c) => c.file === 'winget').map((c) => c.args[0])).toEqual(['--version', 'upgrade', 'install']);
+  });
+
   it('explique quoi faire sans winget', async () => {
     const { exec } = fakeExec(() => ({ code: -1 }));
     await expect(new PrereqService(exec, 'win32').install('git')).rejects.toMatchObject({ code: 'PREREQ_FAILED', message: expect.stringContaining('winget') });

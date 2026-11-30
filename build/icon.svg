@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Logo RepoLaunch : carré vert aux coins arrondis et triangle « lancer » (même dessin que la marque de l'interface). -->
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#57e7a8"/>
+      <stop offset="1" stop-color="#2fc585"/>
+    </linearGradient>
+  </defs>
+  <rect x="48" y="48" width="928" height="928" rx="208" fill="url(#fond)"/>
+  <rect x="48" y="48" width="928" height="928" rx="208" fill="none" stroke="#062418" stroke-opacity="0.12" stroke-width="8"/>
+  <!-- Triangle centré optiquement (centre de gravité au milieu du carré). -->
+  <path d="M392 282 Q392 250 420 266 L748 486 Q774 504 748 522 L420 742 Q392 758 392 726 Z" fill="#062418"/>
+</svg>

@@ -115,20 +115,30 @@ export class PrereqService {
   /** Installe (ou met à jour) le prérequis via winget, puis relit le PATH. */
   async install(id: PrereqId): Promise<void> {
     const def = PREREQS[id];
+    await this.wingetInstall(def.wingetId, def.label, def.manualUrl);
+  }
+
+  /**
+   * Installe (ou met à jour) un paquet winget, puis relit le PATH. Utilisé par le lancement
+   * (prérequis manquant) et par le panneau Outils (US-46).
+   * @param preferUpgrade vrai si l'outil est déjà installé : `upgrade` d'abord, `install` en secours.
+   */
+  async wingetInstall(wingetId: string, label: string, manualUrl: string, preferUpgrade = false): Promise<void> {
     if (this.platform !== 'win32') {
-      throw new AppError('PREREQ_FAILED', `Installation automatique disponible uniquement sous Windows. Installe ${def.label} : ${def.manualUrl}`);
+      throw new AppError('PREREQ_FAILED', `Installation automatique disponible uniquement sous Windows. Installe ${label} : ${manualUrl}`);
     }
     const winget = await this.exec.run('winget', ['--version'], { env: this.env(), timeoutMs: 30_000 });
     if (winget.code !== 0) {
       throw new AppError(
         'PREREQ_FAILED',
-        `winget est introuvable. Installe « App Installer » depuis le Microsoft Store (https://aka.ms/getwinget), ou installe ${def.label} manuellement : ${def.manualUrl}`,
+        `winget est introuvable. Installe « App Installer » depuis le Microsoft Store (https://aka.ms/getwinget), ou installe ${label} manuellement : ${manualUrl}`,
       );
     }
-    const install = await this.exec.run('winget', wingetArgs('install', def.wingetId), { env: this.env(), timeoutMs: 30 * 60_000 });
-    if (install.code !== 0) {
-      // Déjà installé dans une autre version : on tente une mise à jour.
-      await this.exec.run('winget', wingetArgs('upgrade', def.wingetId), { env: this.env(), timeoutMs: 30 * 60_000 });
+    const [first, fallback] = preferUpgrade ? (['upgrade', 'install'] as const) : (['install', 'upgrade'] as const);
+    const res = await this.exec.run('winget', wingetArgs(first, wingetId), { env: this.env(), timeoutMs: 30 * 60_000 });
+    if (res.code !== 0) {
+      // Déjà installé (install) ou absent de la liste des mises à jour (upgrade) : l'autre verbe.
+      await this.exec.run('winget', wingetArgs(fallback, wingetId), { env: this.env(), timeoutMs: 30 * 60_000 });
     }
     await this.refreshPath();
   }

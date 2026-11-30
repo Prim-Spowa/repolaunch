@@ -45,6 +45,70 @@ describe('App', () => {
     expect(el.querySelector('[data-testid="console"]')!.textContent).toContain('ffprobe');
   });
 
+  it('filtre les projets avec la barre de recherche (US-09)', async () => {
+    const { el, fixture } = await render();
+    const input = el.querySelector<HTMLInputElement>('[data-testid="search"]')!;
+    input.value = 'radar';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.card-name')].map((n) => n.textContent)).toEqual(['FlakeRadar']);
+    input.value = 'introuvable';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-match"]')).not.toBeNull();
+  });
+
+  it('panneau Outils : versions, projets impactés, incompatibilité et mise à jour confirmée (US-45, US-46)', async () => {
+    const updates: string[] = [];
+    const list = api.tools.list;
+    api.tools.update = async (id) => {
+      updates.push(id);
+      return list();
+    };
+    const { el, fixture } = await render();
+    el.querySelector<HTMLButtonElement>('[data-testid="open-tools"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const node = el.querySelector('[data-testid="tool-node"]')!;
+    expect(node.textContent).toContain('24.11.1');
+    expect(node.textContent).toContain('npm 11.6.2');
+    expect(node.textContent).toContain('Mise à jour : 24.12.0');
+    expect(node.querySelector('.chip.bad')!.textContent).toContain('FlakeRadar');
+    expect(el.querySelector('[data-testid="tool-docker"]')!.textContent).toContain('Non installé');
+    node.querySelector<HTMLButtonElement>('[data-testid="update-node"]')!.click();
+    fixture.detectChanges();
+    expect(node.textContent).toContain('Incompatible avec la nouvelle version : FlakeRadar (^22)');
+    node.querySelector<HTMLButtonElement>('[data-testid="confirm-tool-update"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(updates).toEqual(['node']);
+  });
+
+  it('la mise à jour est bloquée tant qu’un projet concerné tourne', async () => {
+    const { el, fixture } = await render();
+    el.querySelector<HTMLButtonElement>('[data-testid="open-tools"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const docker = el.querySelector('[data-testid="tool-docker"]')!;
+    docker.querySelector<HTMLButtonElement>('[data-testid="update-docker"]')!.click();
+    fixture.detectChanges();
+    expect(docker.textContent).toContain("Arrête d'abord : Voxtrait");
+    expect(docker.querySelector<HTMLButtonElement>('[data-testid="confirm-tool-update"]')!.disabled).toBe(true);
+  });
+
+  it('bouton VS Code actif seulement sur un projet cloné (US-44)', async () => {
+    const opened: string[] = [];
+    api.projects.openInVsCode = async (id) => void opened.push(id);
+    const { el, fixture, store } = await render();
+    store.select('Prim-Spowa/PRAtlas');
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid="vscode"]')!.disabled).toBe(true);
+    store.select('Prim-Spowa/mcp-gen');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-testid="vscode"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(opened).toEqual(['Prim-Spowa/mcp-gen']);
+  });
+
   it('grise Lancer pour RepoLaunch lui-même (US-43)', async () => {
     const { el, fixture, store } = await render();
     store.select('Prim-Spowa/RepoLaunch');

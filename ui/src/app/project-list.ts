@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, viewChild } from '@angular/core';
 import { describeStatus, relativeDate, runStateLabel, statusTone } from '../../../shared/format';
 import { AppStore } from './core/app-store';
 
@@ -7,6 +7,22 @@ import { AppStore } from './core/app-store';
   selector: 'rl-project-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="search">
+      <input
+        #searchBox
+        class="input"
+        type="search"
+        placeholder="Rechercher un projet…  (Ctrl+K)"
+        aria-label="Rechercher un projet"
+        data-testid="search"
+        [value]="store.search()"
+        (input)="store.search.set($any($event.target).value)"
+        (keydown.escape)="store.search.set('')"
+      />
+      @if (store.search()) {
+        <span class="muted small search-count">{{ store.filteredProjects().length }} / {{ store.projects().length }}</span>
+      }
+    </div>
     <nav class="project-list" aria-label="Projets">
       @if (store.loadingProjects() && store.projects().length === 0) {
         <p class="muted pad"><span class="spinner"></span> Chargement de tes dépôts…</p>
@@ -17,7 +33,10 @@ import { AppStore } from './core/app-store';
           <p class="muted small">Vérifie que ta GitHub App est installée sur tes dépôts (Paramètres → Gérer les dépôts autorisés).</p>
         </div>
       }
-      @for (p of store.projects(); track p.id) {
+      @if (store.projects().length > 0 && store.filteredProjects().length === 0) {
+        <p class="muted pad" data-testid="no-match">Aucun projet ne correspond à « {{ store.search() }} ».</p>
+      }
+      @for (p of store.filteredProjects(); track p.id) {
         <button
           class="project-card"
           [class.selected]="p.id === store.selectedId()"
@@ -72,4 +91,14 @@ export class ProjectList {
   protected readonly statusTone = statusTone;
   protected readonly relativeDate = relativeDate;
   protected readonly runStateLabel = runStateLabel;
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+
+  /** Ctrl+K (ou Ctrl+F) : place le curseur dans la recherche. */
+  @HostListener('document:keydown', ['$event'])
+  protected onKey(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'f')) {
+      e.preventDefault();
+      this.searchBox()?.nativeElement.focus();
+    }
+  }
 }

@@ -8,7 +8,8 @@ import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
 import { isSelfProject, isSelfRepoName } from './selfGuard';
 import { loadProjectContext } from './recipes/context';
-import { detectedTypeLabel } from './recipes/registry';
+import { detectedTypeLabel, resolvePlan } from './recipes/registry';
+import type { ProjectRequirements } from './tools/toolsService';
 import { clonePath, isInside, type LaunchPipeline } from './runner/launchPipeline';
 import type { ProcessManager } from './runner/processManager';
 import type { UpdateChecker } from './status/updateChecker';
@@ -23,6 +24,7 @@ export interface Notifier {
 export interface ProjectServiceDeps {
   github: Pick<GitHubClient, 'listRepos'>;
   git: Pick<GitRunner, 'run'>;
+  vscode?: { open(dir: string): void };
   projects: ProjectStore;
   settings: SettingsStore;
   pm: ProcessManager;
@@ -313,6 +315,33 @@ export class ProjectService {
       path,
       content: formatJson(entries, detectFormat(text)),
     };
+  }
+
+  /** Outils nécessaires à chaque projet cloné, pour le panneau Outils (US-45). */
+  async requirements(): Promise<ProjectRequirements[]> {
+    const states = await this.d.projects.all();
+    const out: ProjectRequirements[] = [];
+    for (const p of await this.list()) {
+      if (!p.localPath) continue;
+      let prerequisites: ProjectRequirements['prerequisites'] = [];
+      try {
+        prerequisites = resolvePlan(loadProjectContext(join(p.localPath, p.workdir), p.name), states[p.id]?.custom).prerequisites;
+      } catch {
+        prerequisites = [];
+      }
+      // Git sert à tous les projets clonés (vérification, mise à jour), même non supportés.
+      if (!prerequisites.some((r) => r.id === 'git')) prerequisites = [{ id: 'git', reason: 'Vérifier et mettre à jour le projet.' }, ...prerequisites];
+      out.push({ id: p.id, name: p.name, running: p.runState === 'running' || p.runState === 'preparing', prerequisites });
+    }
+    return out;
+  }
+
+  /** Ouvre le dossier de lancement du projet dans VS Code (US-44). */
+  async openInVsCode(projectId: string): Promise<void> {
+    const { runDir } = await this.pathsOf(projectId);
+    if (!runDir) throw new AppError('NOT_FOUND', "Ce projet n'est pas encore cloné : lance-le une première fois.");
+    if (!this.d.vscode) throw new AppError('NOT_FOUND', 'VS Code est indisponible.');
+    this.d.vscode.open(existsSync(runDir) ? runDir : (await this.pathsOf(projectId)).localPath!);
   }
 
   /** Dossiers proposés par défaut dans les sélecteurs de l'UI. */

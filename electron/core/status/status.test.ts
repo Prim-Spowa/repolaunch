@@ -5,7 +5,7 @@ import { createRemoteWithCommit, git, pushCommit } from '../../../test/helpers';
 import { NodeCommandExecutor } from '../exec';
 import { GitRunner } from '../git/gitRunner';
 import { computeFlags, describeStatus, parseStatus } from './statusParser';
-import { relativeDate, statusTone } from '../../../shared/format';
+import { matchesSearch, relativeDate, statusTone } from '../../../shared/format';
 import { UpdateChecker, mapLimit, newsSince, type CheckResult } from './updateChecker';
 
 const runner = new GitRunner(new NodeCommandExecutor(), null);
@@ -171,5 +171,22 @@ describe('format partagé', () => {
     expect(statusTone({ ...parseStatus(''), flags: ['upToDate'] })).toBe('ok');
     expect(statusTone({ ...parseStatus(''), flags: ['behind'] })).toBe('warn');
     expect(statusTone({ ...parseStatus(''), flags: ['diverged'] })).toBe('danger');
+  });
+});
+
+describe('recherche de projets (US-09)', () => {
+  const p = { name: 'FlakeRadar', description: 'Détecte les tests instables', language: 'TypeScript', detectedType: 'CLI Node' };
+  it.each([
+    ['', true],
+    ['radar', true],
+    ['FLAKE', true],
+    ['detecte', true],
+    ['cli node', true],
+    ['typescript instables', true],
+    ['voxtrait', false],
+    ['radar docker', false],
+  ])('« %s » → %s', (q, ok) => expect(matchesSearch(p, q)).toBe(ok));
+  it('ignore les champs vides', () => {
+    expect(matchesSearch({ name: 'X', description: null, language: null, detectedType: null }, 'x')).toBe(true);
   });
 });

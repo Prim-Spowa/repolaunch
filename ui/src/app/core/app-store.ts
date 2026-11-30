@@ -10,7 +10,10 @@ import type {
   RunState,
   Settings,
   StepView,
+  ToolId,
+  ToolInfo,
 } from '../../../../shared/types';
+import { matchesSearch } from '../../../../shared/format';
 import { REPOLAUNCH_API, errorCode, errorMessage } from './bridge';
 
 export interface Toast {
@@ -45,6 +48,17 @@ export class AppStore {
   readonly settingsOpen = signal(false);
   readonly portfolioPreview = signal<PortfolioPreview | null>(null);
   readonly portfolioBusy = signal(false);
+  readonly toolsOpen = signal(false);
+  readonly tools = signal<ToolInfo[]>([]);
+  readonly toolsLoading = signal(false);
+  readonly toolsUpdating = signal<ToolId | null>(null);
+
+  /** Texte de la barre de recherche (US-09). */
+  readonly search = signal('');
+  readonly filteredProjects = computed(() => {
+    const q = this.search();
+    return this.projects().filter((p) => matchesSearch(p, q));
+  });
 
   readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);
   readonly currentPrompt = computed(() => this.prompts()[0] ?? null);
@@ -190,6 +204,41 @@ export class AppStore {
 
   private async reloadList(): Promise<void> {
     this.setProjects(await this.api.projects.list());
+  }
+
+  async openInVsCode(id: string): Promise<void> {
+    await this.run(() => this.api.projects.openInVsCode(id));
+  }
+
+  // --- Outils (US-45, US-46) ----------------------------------------------------------------
+
+  async openTools(): Promise<void> {
+    this.toolsOpen.set(true);
+    await this.loadTools();
+  }
+
+  async loadTools(): Promise<void> {
+    this.toolsLoading.set(true);
+    try {
+      this.tools.set(await this.api.tools.list());
+    } catch (err) {
+      this.handleError(err);
+    } finally {
+      this.toolsLoading.set(false);
+    }
+  }
+
+  async updateTool(id: ToolId): Promise<void> {
+    this.toolsUpdating.set(id);
+    try {
+      this.tools.set(await this.api.tools.update(id));
+      const t = this.tools().find((x) => x.id === id);
+      this.toast('info', t?.installed ? `${t.label} ${t.version} est en place.` : `${t?.label ?? id} : vérifie l'installation.`);
+    } catch (err) {
+      this.handleError(err);
+    } finally {
+      this.toolsUpdating.set(null);
+    }
   }
 
   // --- Portfolio (US-38 à US-40) -------------------------------------------------------------

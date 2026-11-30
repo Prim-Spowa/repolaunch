@@ -108,6 +108,26 @@ export interface PrereqRequirement {
 
 export type PrereqId = 'git' | 'node' | 'docker';
 
+/** Outils affichés dans le panneau Outils (US-45). */
+export type ToolId = PrereqId | 'vscode';
+
+export interface ToolInfo {
+  id: ToolId;
+  label: string;
+  installed: boolean;
+  version: string | null;
+  /** Complément : version de npm pour Node.js, chemin de VS Code. */
+  details: string | null;
+  /** Version proposée par winget, si une mise à jour existe. */
+  available: string | null;
+  /** Faux si winget est absent : la disponibilité d'une mise à jour est alors inconnue. */
+  updateKnown: boolean;
+  manualUrl: string;
+  installCommand: string;
+  /** Projets clonés qui utilisent l'outil, et compatibilité avec la version disponible. */
+  impacted: { projectId: string; name: string; range: string | null; running: boolean; compatible: boolean | null }[];
+}
+
 export interface HeavyInstallInfo {
   admin: boolean;
   reboot: boolean;

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@a
 import { AppStore } from './core/app-store';
 import { CustomDialog } from './custom-dialog';
 import { PortfolioDialog } from './portfolio-dialog';
+import { ToolsPanel } from './tools-panel';
 import { Login } from './login';
 import { ProjectDetail } from './project-detail';
 import { ProjectList } from './project-list';
@@ -11,7 +12,7 @@ import { SettingsPanel } from './settings-panel';
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Login, ProjectList, ProjectDetail, PromptDialog, CustomDialog, SettingsPanel, PortfolioDialog],
+  imports: [Login, ProjectList, ProjectDetail, PromptDialog, CustomDialog, SettingsPanel, PortfolioDialog, ToolsPanel],
   template: `
     @if (store.auth() === null) {
       <div class="boot"><span class="spinner"></span></div>
@@ -31,6 +32,7 @@ import { SettingsPanel } from './settings-panel';
           <button class="btn btn-sm" data-testid="update-portfolio" [disabled]="store.portfolioBusy()" (click)="store.previewPortfolio()">
             ⇪ Mettre à jour le portfolio
           </button>
+          <button class="btn btn-sm" data-testid="open-tools" (click)="store.openTools()">🛠 Outils</button>
           <button class="btn btn-sm btn-ghost" [disabled]="store.loadingProjects()" (click)="store.loadProjects()">Actualiser la liste</button>
           <button class="btn btn-sm btn-ghost" (click)="store.settingsOpen.set(true)" aria-label="Paramètres">⚙ Paramètres</button>
           <span class="user">
@@ -53,6 +55,7 @@ import { SettingsPanel } from './settings-panel';
     <rl-custom-dialog />
     <rl-settings-panel />
     <rl-portfolio-dialog />
+    <rl-tools-panel />
 
     <div class="toasts" aria-live="polite">
       @for (t of store.toasts(); track t.id) {

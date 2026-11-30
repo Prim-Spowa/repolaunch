@@ -1,7 +1,7 @@
 {
   "name": "repolaunch",
   "productName": "RepoLaunch",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Relie ton compte GitHub, liste tes dépôts et lance n'importe quel projet sur ton PC en un clic.",
   "author": "Ali Guicheri",
   "license": "UNLICENSED",
@@ -42,20 +42,47 @@
   "build": {
     "appId": "com.primspowa.repolaunch",
     "productName": "RepoLaunch",
+    "copyright": "© 2026 Ali Guicheri",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
+      "!dist/**/*.map",
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
-    }
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "RepoLaunch",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "RepoLaunch",
+      "artifactName": "RepoLaunch-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "dir",
+      "icon": "build/icon.png"
+    },
+    "publish": null
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Prim-Spowa/RepoLaunch.git"
   }
 }

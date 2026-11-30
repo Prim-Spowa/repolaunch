@@ -23,6 +23,10 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
             </div>
           </div>
           <div class="row">
+            <button class="btn btn-ghost" (click)="store.openExternal(p.htmlUrl)">GitHub ↗</button>
+            <button class="btn" data-testid="vscode" [disabled]="!p.cloned" [title]="p.cloned ? 'Ouvrir ' + (p.workdir || 'le projet') + ' dans VS Code' : 'Lance le projet une première fois pour le cloner'" (click)="store.openInVsCode(p.id)">
+              ⌨ VS Code
+            </button>
             @if (busy()) {
               <button class="btn btn-danger" data-testid="stop" (click)="store.stop(p.id)">■ Stop</button>
             } @else {
@@ -53,7 +57,6 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
             <button class="btn btn-sm btn-accent" data-testid="pull" (click)="store.pull(p.id)">⇣ Mettre à jour</button>
           }
           <button class="btn btn-sm" (click)="store.openCustom(p.id)">{{ p.hasCustomCommands ? 'Mes commandes ✎' : 'Commandes…' }}</button>
-          <button class="btn btn-sm btn-ghost" (click)="store.openExternal(p.htmlUrl)">GitHub ↗</button>
         </div>
         @if (p.isSelf) {
           <p class="note small" data-testid="self-note">{{ selfMessage }} La vérification et la mise à jour restent possibles.</p>

@@ -70,3 +70,22 @@ export function relativeDate(iso: string | null, now = Date.now()): string {
   }
   return '—';
 }
+
+/** Normalise pour la recherche : minuscules, accents retirés, espaces compactés. */
+export function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Recherche de projets (US-09) : tous les mots de la requête doivent apparaître dans le nom,
+ * la description, le langage ou le type détecté.
+ */
+export function matchesSearch(
+  p: { name: string; description: string | null; language: string | null; detectedType: string | null },
+  query: string,
+): boolean {
+  const words = normalizeSearch(query).split(' ').filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = normalizeSearch([p.name, p.description, p.language, p.detectedType].filter(Boolean).join(' '));
+  return words.every((w) => haystack.includes(w));
+}

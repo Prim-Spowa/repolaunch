@@ -397,3 +397,32 @@ describe('mise à jour du portfolio (US-38, US-39, US-40)', () => {
 async function readFileUtf8(p: string): Promise<string> {
   return (await import('node:fs/promises')).readFile(p, 'utf8');
 }
+
+describe('ouvrir dans VS Code (US-44)', () => {
+  it('ouvre le dossier de lancement, sinon la racine ; refuse un projet non cloné', async () => {
+    const { svc, root, projects } = await service([repo('Mono'), repo('B')]);
+    const opened: string[] = [];
+    (svc as unknown as { d: { vscode: { open(d: string): void } } }).d.vscode = { open: (d) => void opened.push(d) };
+    await cloned(root, 'Mono');
+    await svc.openInVsCode('Prim-Spowa/Mono');
+    await mkdir(join(root, 'projets', 'Mono', 'front'));
+    await projects.patch('Prim-Spowa/Mono', { workdir: 'front' });
+    await svc.openInVsCode('Prim-Spowa/Mono');
+    expect(opened).toEqual([join(root, 'projets', 'Mono'), join(root, 'projets', 'Mono', 'front')]);
+    await expect(svc.openInVsCode('Prim-Spowa/B')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('besoins en outils des projets (US-45)', () => {
+  it('liste les prérequis de chaque projet cloné, Git inclus', async () => {
+    const { svc, root } = await service([repo('FlakeRadar'), repo('Inconnu'), repo('Absent')]);
+    await cloned(root, 'FlakeRadar');
+    await writeFile(join(root, 'projets', 'FlakeRadar', 'package.json'), JSON.stringify({ name: 'f', bin: { f: 'a.js' }, engines: { node: '>=20' } }));
+    await cloned(root, 'Inconnu');
+    const req = await svc.requirements();
+    expect(req.map((r) => [r.name, r.prerequisites.map((p) => p.id + (p.range ? p.range : ''))])).toEqual([
+      ['FlakeRadar', ['git', 'node>=20']],
+      ['Inconnu', ['git']],
+    ]);
+  });
+});

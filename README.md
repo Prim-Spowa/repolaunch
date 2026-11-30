@@ -43,8 +43,10 @@ Lancer la version compilée : `npm start`.
 
 ## Générer l'installateur Windows
 
+Double-clique sur **`creer-executable.cmd`**, ou lance :
+
 ```powershell
-npm run dist         # → release\RepoLaunch Setup 0.1.0.exe
+npm run dist         # → release\RepoLaunch-Setup-0.3.0.exe (icône : build/icon.ico)
 ```
 
 ## Tests

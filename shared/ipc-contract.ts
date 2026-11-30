@@ -13,6 +13,8 @@ import type {
   PortfolioPreview,
   ProjectView,
   PromptRequest,
+  ToolId,
+  ToolInfo,
   RunState,
   Settings,
 } from './types';
@@ -43,6 +45,13 @@ export interface RepoLaunchApi {
     pickWorkdir(id: string): Promise<boolean>;
     resetWorkdir(id: string): Promise<void>;
     setInPortfolio(id: string, value: boolean): Promise<void>;
+    openInVsCode(id: string): Promise<void>;
+  };
+  tools: {
+    /** Outils, versions, mises à jour disponibles et projets impactés (quelques secondes : winget). */
+    list(): Promise<ToolInfo[]>;
+    /** Met à jour (ou installe) un outil via winget ; renvoie la liste relue. */
+    update(id: ToolId): Promise<ToolInfo[]>;
   };
   portfolio: {
     /** Aperçu (ajoutés, complétés, retirés, conservés) sans rien écrire. */
@@ -100,6 +109,9 @@ export const INVOKE_CHANNELS = [
   'projects.pickWorkdir',
   'projects.resetWorkdir',
   'projects.setInPortfolio',
+  'projects.openInVsCode',
+  'tools.list',
+  'tools.update',
   'portfolio.preview',
   'portfolio.write',
   'settings.get',

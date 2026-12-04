@@ -1,7 +1,7 @@
 {
   "name": "repolaunch",
   "productName": "RepoLaunch",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Relie ton compte GitHub, liste tes dépôts et lance n'importe quel projet sur ton PC en un clic.",
   "author": "Ali Guicheri",
   "license": "UNLICENSED",

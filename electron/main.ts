@@ -14,6 +14,7 @@ import { TokenService } from './core/auth/tokenService';
 import { NodeCommandExecutor } from './core/exec';
 import { GitHubClient } from './core/github/githubClient';
 import { GitRunner } from './core/git/gitRunner';
+import { GodotInstaller } from './core/godot/godotInstaller';
 import { DockerDaemon } from './core/prereqs/docker';
 import { PrereqService } from './core/prereqs/prereqs';
 import { ProjectService } from './core/projectService';
@@ -159,6 +160,7 @@ function bootstrap(): void {
     pm,
     prereqs,
     docker: new DockerDaemon(exec, { env: () => prereqs.env() }),
+    godot: new GodotInstaller({ cacheDir: join(userData, 'godot'), exec, http: (url) => net.fetch(url) }),
     terminal: process.platform === 'win32' ? new WindowsTerminalLauncher() : new LoggingTerminalLauncher((t) => console.log(t)),
     ui: {
       confirmPlan: (projectId, plan) => prompts.ask({ kind: 'confirmPlan', projectId, plan }),

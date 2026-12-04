@@ -1,4 +1,5 @@
 import type { CustomCommands } from '../../../shared/types';
+import { godotRecipe } from './godotRecipe';
 import { nodeCliRecipe, nodeDockerRecipe, nodeLibRecipe, nodeWebRecipe } from './nodeRecipes';
 import type { Plan, ProjectContext, Recipe } from './types';
 
@@ -60,7 +61,7 @@ export function customPlan(custom: CustomCommands): Plan {
 }
 
 /** Ordre de priorité : la première recette qui reconnaît le projet s'applique. */
-export const RECIPES: readonly Recipe[] = [nodeDockerRecipe, nodeCliRecipe, nodeWebRecipe, nodeLibRecipe, unityRecipe, unsupportedRecipe];
+export const RECIPES: readonly Recipe[] = [godotRecipe, nodeDockerRecipe, nodeCliRecipe, nodeWebRecipe, nodeLibRecipe, unityRecipe, unsupportedRecipe];
 
 export function detectRecipe(ctx: ProjectContext, recipes: readonly Recipe[] = RECIPES): Recipe {
   return recipes.find((r) => r.detect(ctx)) ?? unsupportedRecipe;

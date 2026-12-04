@@ -7,12 +7,14 @@ import { join, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, app, dialog, ipcMain, net, protocol, session } from 'electron';
 import { INVOKE_CHANNELS, ipcChannel, type RepoLaunchEvents } from '../shared/ipc-contract';
-import { ElectronNotifier, SafeStorageSecretStore, openExternalSafe } from './adapters';
+import { ElectronNotifier, SafeStorageSecretStore, createElectronUpdateEngine, openExternalSafe } from './adapters';
+import { SelfUpdater, type UpdateEngine } from './core/update/selfUpdater';
 import { AuthController } from './core/auth/authController';
 import { TokenService } from './core/auth/tokenService';
 import { NodeCommandExecutor } from './core/exec';
 import { GitHubClient } from './core/github/githubClient';
 import { GitRunner } from './core/git/gitRunner';
+import { GodotInstaller } from './core/godot/godotInstaller';
 import { DockerDaemon } from './core/prereqs/docker';
 import { PrereqService } from './core/prereqs/prereqs';
 import { ProjectService } from './core/projectService';
@@ -120,6 +122,18 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
+/** Crée le moteur electron-updater au premier usage. */
+function lazyEngine(): UpdateEngine {
+  let engine: UpdateEngine | null = null;
+  const get = () => (engine ??= createElectronUpdateEngine());
+  return {
+    checkForUpdates: () => get().checkForUpdates(),
+    downloadUpdate: () => get().downloadUpdate(),
+    onProgress: (cb) => get().onProgress(cb),
+    quitAndInstall: () => get().quitAndInstall(),
+  };
+}
+
 function bootstrap(): void {
   const userData = app.getPath('userData');
   const exec = new NodeCommandExecutor();
@@ -146,6 +160,7 @@ function bootstrap(): void {
     pm,
     prereqs,
     docker: new DockerDaemon(exec, { env: () => prereqs.env() }),
+    godot: new GodotInstaller({ cacheDir: join(userData, 'godot'), exec, http: (url) => net.fetch(url) }),
     terminal: process.platform === 'win32' ? new WindowsTerminalLauncher() : new LoggingTerminalLauncher((t) => console.log(t)),
     ui: {
       confirmPlan: (projectId, plan) => prompts.ask({ kind: 'confirmPlan', projectId, plan }),
@@ -211,10 +226,19 @@ function bootstrap(): void {
     findVsCode: () => findVsCode(prereqs.env()),
   });
 
+  const selfUpdater = new SelfUpdater({
+    // Le moteur n'est créé qu'au premier clic, et seulement dans l'exécutable installé.
+    engine: lazyEngine(),
+    isPackaged: app.isPackaged,
+    currentVersion: app.getVersion(),
+    emit: (e) => send('self:update', e),
+  });
+
   const handlers = createHandlers({
     auth,
     projects: projectService,
     tools,
+    selfUpdater,
     pm,
     settings,
     prompts,

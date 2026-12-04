@@ -14,6 +14,7 @@ Elle signale aussi les projets **à jour** ou **en retard** sur GitHub, avec une
 | GitHub Action / bibliothèque Node | agentgate | `npm ci` → `build` → `test` → terminal PowerShell |
 | Web Node (`dev`/`start`) | Portfolio | `.env` → `npm ci` → `npm run dev` → navigateur ouvert sur l'URL locale |
 | Web Node + Docker | Voxtrait | `.env` → Docker Desktop → `docker compose up -d --wait` → `npm ci` → `dev:setup` (1re fois) → `dev` + `worker` |
+| Jeu Godot 4 (`project.godot`) | Runic | Godot téléchargé si besoin → import des ressources → jeu |
 | Unity | PixTech | Reconnu ; ouverture automatique prévue dans une prochaine version |
 | Autre | — | Commandes personnalisées mémorisées par projet |
 
@@ -46,7 +47,7 @@ Lancer la version compilée : `npm start`.
 Double-clique sur **`creer-executable.cmd`**, ou lance :
 
 ```powershell
-npm run dist         # → release\RepoLaunch-Setup-0.4.0.exe (icône : build/icon.ico)
+npm run dist         # → release\RepoLaunch-Setup-0.6.0.exe (icône : build/icon.ico)
 ```
 
 ## Tests

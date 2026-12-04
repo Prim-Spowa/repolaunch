@@ -16,6 +16,7 @@ import type {
   ToolId,
   ToolInfo,
   RunState,
+  SelfUpdateEvent,
   Settings,
 } from './types';
 
@@ -53,6 +54,10 @@ export interface RepoLaunchApi {
     /** Met à jour (ou installe) un outil via winget ; renvoie la liste relue. */
     update(id: ToolId): Promise<ToolInfo[]>;
   };
+  self: {
+    /** Télécharge la dernière version de RepoLaunch (Releases GitHub), l'installe et relance l'application. */
+    update(): Promise<void>;
+  };
   portfolio: {
     /** Aperçu (ajoutés, complétés, retirés, conservés) sans rien écrire. */
     preview(): Promise<PortfolioPreview>;
@@ -85,6 +90,7 @@ export interface RepoLaunchEvents {
   'status:update': { projectId: string; status: ProjectStatus };
   'prompt:request': PromptRequest;
   'projects:changed': ProjectView[];
+  'self:update': SelfUpdateEvent;
 }
 
 /** Liste exhaustive des méthodes invocables : `groupe.méthode`. */
@@ -112,6 +118,7 @@ export const INVOKE_CHANNELS = [
   'projects.openInVsCode',
   'tools.list',
   'tools.update',
+  'self.update',
   'portfolio.preview',
   'portfolio.write',
   'settings.get',
@@ -135,6 +142,7 @@ export const EVENT_CHANNELS: (keyof RepoLaunchEvents)[] = [
   'status:update',
   'prompt:request',
   'projects:changed',
+  'self:update',
 ];
 
 /** Enveloppe de réponse : conserve le code d'erreur à travers l'IPC. */

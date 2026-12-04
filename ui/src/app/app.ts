@@ -22,6 +22,24 @@ import { SettingsPanel } from './settings-panel';
           <div class="brand"><span class="brand-mark">▶</span> RepoLaunch</div>
           <span class="muted small">{{ store.projects().length }} projets</span>
           <span class="spacer"></span>
+          @if (store.selfBehind(); as latest) {
+            <button class="btn btn-sm btn-accent" data-testid="update-self" [disabled]="store.selfUpdating()" (click)="store.updateSelf()">
+              @switch (store.selfUpdate()?.state) {
+                @case ('checking') {
+                  <span class="spinner"></span> Recherche…
+                }
+                @case ('downloading') {
+                  <span class="spinner"></span> Téléchargement {{ store.selfUpdate()?.percent ?? 0 }} %
+                }
+                @case ('installing') {
+                  <span class="spinner"></span> Installation, redémarrage…
+                }
+                @default {
+                  ⬆ Mettre à jour RepoLaunch ({{ latest }})
+                }
+              }
+            </button>
+          }
           <button class="btn btn-sm" data-testid="check-all" [disabled]="store.checking()" (click)="store.checkAll()">
             @if (store.checking()) {
               <span class="spinner"></span> Vérification…

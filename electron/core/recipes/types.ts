@@ -26,7 +26,8 @@ export interface ProjectContext {
 export type PlanStep =
   | { type: 'shell'; id: string; label: string; command: string; /** jouée au premier lancement seulement */ once?: boolean }
   | { type: 'copyFile'; id: string; label: string; from: string; to: string }
-  | { type: 'ensureDocker'; id: string; label: string };
+  | { type: 'ensureDocker'; id: string; label: string }
+  | { type: 'ensureGodot'; id: string; label: string; version: string };
 
 /**
  * Processus de lancement :
@@ -66,6 +67,8 @@ export function describeStep(step: PlanStep): string {
       return step.command;
     case 'copyFile':
       return `copier ${step.from} → ${step.to} (si ${step.to} est absent)`;
+    case 'ensureGodot':
+      return `installer Godot ${step.version} s’il est absent (téléchargement officiel, environ 80 Mo)`;
     case 'ensureDocker':
       return 'vérifier que Docker Desktop tourne (le démarrer sinon)';
   }

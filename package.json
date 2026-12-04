@@ -1,7 +1,7 @@
 {
   "name": "repolaunch",
   "productName": "RepoLaunch",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "description": "Relie ton compte GitHub, liste tes dépôts et lance n'importe quel projet sur ton PC en un clic.",
   "author": "Ali Guicheri",
   "license": "UNLICENSED",
@@ -23,9 +23,11 @@
     "coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "npm run typecheck",
-    "dist": "npm run build && electron-builder --win nsis --x64"
+    "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist:publish": "npm run build && electron-builder --win nsis --x64 --publish always"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "semver": "^7.7.3",
     "tree-kill": "^1.2.2"
   },
@@ -79,7 +81,14 @@
       "target": "dir",
       "icon": "build/icon.png"
     },
-    "publish": null
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Prim-Spowa",
+        "repo": "repolaunch",
+        "releaseType": "release"
+      }
+    ]
   },
   "repository": {
     "type": "git",

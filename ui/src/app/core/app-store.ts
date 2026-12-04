@@ -9,6 +9,7 @@ import type {
   ProjectView,
   PromptRequest,
   RunState,
+  SelfUpdateEvent,
   Settings,
   StepView,
   ToolId,
@@ -55,6 +56,18 @@ export class AppStore {
   readonly toolsUpdating = signal<ToolId | null>(null);
 
   /** Texte de la barre de recherche (US-09). */
+  /** Mise à jour de RepoLaunch en cours (US-51), null au repos. */
+  readonly selfUpdate = signal<SelfUpdateEvent | null>(null);
+  /** Version disponible si RepoLaunch est en retard sur GitHub. */
+  readonly selfBehind = computed(() => {
+    const u = this.projects().find((p) => p.selfUpdate?.state === 'behind')?.selfUpdate;
+    return u ? (u.latest ?? null) : null;
+  });
+  readonly selfUpdating = computed(() => {
+    const s = this.selfUpdate()?.state;
+    return s === 'checking' || s === 'downloading' || s === 'installing';
+  });
+
   readonly search = signal('');
   /** Filtre par type (US-47) : tous, web, CLI ou GitHub Action. */
   readonly kindFilter = signal<'all' | ProjectKind>('all');
@@ -66,10 +79,23 @@ export class AppStore {
     }
     return counts;
   });
+  /** Filtre par visibilité (US-50) : tous, publics ou privés. */
+  readonly visibilityFilter = signal<'all' | 'public' | 'private'>('all');
+  readonly visibilityCounts = computed(() => {
+    const all = this.projects().length;
+    const priv = this.projects().filter((p) => p.private).length;
+    return { all, public: all - priv, private: priv };
+  });
   readonly filteredProjects = computed(() => {
     const q = this.search();
     const kind = this.kindFilter();
-    return this.projects().filter((p) => (kind === 'all' || p.kinds.includes(kind)) && matchesSearch(p, q));
+    const vis = this.visibilityFilter();
+    return this.projects().filter(
+      (p) =>
+        (kind === 'all' || p.kinds.includes(kind)) &&
+        (vis === 'all' || (vis === 'private') === p.private) &&
+        matchesSearch(p, q),
+    );
   });
 
   readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);
@@ -84,6 +110,7 @@ export class AppStore {
     this.api.on('status:update', ({ projectId, status }) => this.patchProject(projectId, { status }));
     this.api.on('prompt:request', (req) => this.prompts.update((q) => [...q, req]));
     this.api.on('log:lines', (lines) => this.appendLogs(lines));
+    this.api.on('self:update', (e) => this.selfUpdate.set(e));
   }
 
   async init(): Promise<void> {
@@ -250,6 +277,23 @@ export class AppStore {
       this.handleError(err);
     } finally {
       this.toolsUpdating.set(null);
+    }
+  }
+
+  // --- Mise à jour de RepoLaunch (US-51) -----------------------------------------------------
+
+  /** Télécharge et installe la dernière version, puis l'application se relance (projets lancés arrêtés). */
+  async updateSelf(): Promise<void> {
+    if (this.selfUpdating()) return;
+    const running = this.projects().filter((p) => p.runState === 'running' || p.runState === 'preparing');
+    if (running.length > 0) {
+      const names = running.map((p) => p.name).join(', ');
+      if (!confirm(`La mise à jour ferme RepoLaunch et arrête les projets lancés (${names}). Continuer ?`)) return;
+    }
+    try {
+      await this.api.self.update();
+    } catch (err) {
+      this.handleError(err);
     }
   }
 

@@ -4,6 +4,12 @@ Logiciel Windows qui relie un compte GitHub, liste les dépôts, et en un clic l
 Signale les projets à jour / en retard.
 
 ## Étape en cours
+**v0.7 développée le 04/12/2026, recette à faire sur le PC** (docs/12-evolution-v0.7.md) : lancement des jeux Godot 4.
+
+**v0.6 développée le 04/12/2026, recette à faire sur le PC** (docs/11-evolution-v0.6.md) : bouton « Mettre à jour RepoLaunch »
+(electron-updater + Releases GitHub, workflow release.yml sur tag v*). v0.5 : filtre public/privé (docs/10).
+
+Précédemment :
 **v0.4 développée le 30/11/2026, recette à faire** (spécification : docs/09-evolution-v0.4.md)
 - ST-20 filtre par type (web, CLI, GitHub Action), détecté aussi à distance pour les dépôts non clonés
 - ST-21 vérification de RepoLaunch lui-même (version installée vs package.json sur GitHub), même sans clone

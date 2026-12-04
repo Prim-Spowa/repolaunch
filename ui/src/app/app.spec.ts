@@ -282,7 +282,7 @@ describe('App', () => {
     fixture.detectChanges();
     const detail = el.querySelector('[data-testid="self-version"]')!;
     expect(detail.textContent).toContain('Version 0.3.0');
-    expect(detail.textContent).toContain('creer-executable.cmd');
+    expect(detail.textContent).toContain('Mettre à jour vers 0.4.0');
     expect(el.querySelector('[data-testid="project-Voxtrait"] [data-testid="self-update"]')).toBeNull();
   });
 
@@ -294,5 +294,52 @@ describe('App', () => {
     expect(profile.textContent).toContain('Prim-Spowa');
     profile.click();
     expect(opened).toEqual(['https://github.com/']);
+  });
+
+  it('filtre les dépôts publics ou privés, et propose d’autoriser les privés manquants (US-50)', async () => {
+    const { el, fixture } = await render();
+    const names = () => [...el.querySelectorAll('.card-name')].map((n) => n.textContent);
+    el.querySelector<HTMLButtonElement>('[data-testid="vis-private"]')!.click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Portfolio']);
+    el.querySelector<HTMLButtonElement>('[data-testid="kind-cli"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-match"]')!.textContent).toContain('privés');
+    el.querySelector<HTMLButtonElement>('[data-testid="vis-public"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="kind-all"]')!.click();
+    fixture.detectChanges();
+    expect(names()).toHaveLength(8);
+    expect(el.querySelector('[data-testid="private-hint"]')!.textContent).toContain('Un dépôt privé manque');
+  });
+
+  it('met à jour RepoLaunch par un bouton, avec la progression (US-51)', async () => {
+    const { el, fixture, store } = await render();
+    const confirms: string[] = [];
+    vi.spyOn(window, 'confirm').mockImplementation((m) => (confirms.push(String(m)), true));
+    const btn = el.querySelector<HTMLButtonElement>('[data-testid="update-self"]')!;
+    expect(btn.textContent).toContain('0.4.0'); // version de démonstration disponible
+    btn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    expect(confirms[0]).toContain('Voxtrait'); // projet en cours : confirmation avant de fermer
+    expect(el.querySelector('[data-testid="update-self"]')!.textContent).toContain('Installation');
+    expect(store.selfUpdating()).toBe(true);
+  });
+
+  it('n’installe pas si l’utilisateur refuse la confirmation, et affiche l’erreur du moteur', async () => {
+    let calls = 0;
+    api.self.update = async () => {
+      calls++;
+      throw { code: 'NOT_FOUND', message: "Aucune version plus récente n'est publiée." };
+    };
+    const { el, fixture, store } = await render();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await store.updateSelf();
+    expect(calls).toBe(0);
+    confirm.mockReturnValue(true);
+    await store.updateSelf();
+    fixture.detectChanges();
+    expect(calls).toBe(1);
+    expect(el.querySelector('.toast.error')!.textContent).toContain('Aucune version plus récente');
   });
 });

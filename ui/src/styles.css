@@ -89,6 +89,7 @@ rl-project-list { border-right: 1px solid var(--line); }
 .kind-chip { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; font-family: inherit; }
 .kind-chip:hover { color: var(--text); }
 .kind-chip.active { color: var(--text); border-color: var(--accent); background: rgba(61, 220, 132, 0.12); }
+.private-hint { padding: 8px 12px; margin: 0; border-top: 1px solid var(--line); color: var(--muted); }
 .kind-count { opacity: 0.7; margin-left: 2px; }
 .search-count { position: absolute; right: 18px; top: 18px; }
 rl-project-detail > .detail { flex: 1; }

@@ -35,6 +35,17 @@ import { AppStore } from './core/app-store';
         >{{ k.label }} <span class="kind-count">{{ store.kindCounts()[k.id] }}</span></button>
       }
     </div>
+    <div class="kind-filter" role="group" aria-label="Filtrer par visibilité">
+      @for (v of visibilities; track v.id) {
+        <button
+          class="kind-chip"
+          [class.active]="store.visibilityFilter() === v.id"
+          [attr.aria-pressed]="store.visibilityFilter() === v.id"
+          [attr.data-testid]="'vis-' + v.id"
+          (click)="store.visibilityFilter.set(v.id)"
+        >{{ v.label }} <span class="kind-count">{{ store.visibilityCounts()[v.id] }}</span></button>
+      }
+    </div>
     <nav class="project-list" aria-label="Projets">
       @if (store.loadingProjects() && store.projects().length === 0) {
         <p class="muted pad"><span class="spinner"></span> Chargement de tes dépôts…</p>
@@ -47,7 +58,7 @@ import { AppStore } from './core/app-store';
       }
       @if (store.projects().length > 0 && store.filteredProjects().length === 0) {
         <p class="muted pad" data-testid="no-match">
-          Aucun projet ne correspond{{ store.search() ? ' à « ' + store.search() + ' »' : '' }}{{ store.kindFilter() !== 'all' ? ' dans le filtre ' + kindLabel(store.kindFilter()) : '' }}.
+          Aucun projet ne correspond{{ store.search() ? ' à « ' + store.search() + ' »' : '' }}{{ store.kindFilter() !== 'all' ? ' dans le filtre ' + kindLabel(store.kindFilter()) : '' }}{{ store.visibilityFilter() !== 'all' ? ' (' + (store.visibilityFilter() === 'private' ? 'privés' : 'publics') + ')' : '' }}.
         </p>
       }
       @for (p of store.filteredProjects(); track p.id) {
@@ -100,6 +111,14 @@ import { AppStore } from './core/app-store';
         </button>
       }
     </nav>
+    <p class="private-hint small" data-testid="private-hint" [class.warn-text]="store.projects().length > 0 && store.visibilityCounts().private === 0">
+      @if (store.projects().length > 0 && store.visibilityCounts().private === 0) {
+        Aucun dépôt privé visible.
+      } @else {
+        Un dépôt privé manque ?
+      }
+      <button class="link" (click)="store.openExternal('https://github.com/settings/installations')">Autoriser RepoLaunch sur mes dépôts ↗</button>
+    </p>
   `,
 })
 export class ProjectList {
@@ -110,6 +129,11 @@ export class ProjectList {
   protected readonly runStateLabel = runStateLabel;
   protected readonly describeSelfUpdate = describeSelfUpdate;
   protected readonly selfUpdateTone = selfUpdateTone;
+  protected readonly visibilities: { id: 'all' | 'public' | 'private'; label: string }[] = [
+    { id: 'all', label: 'Tous' },
+    { id: 'public', label: 'Publics' },
+    { id: 'private', label: 'Privés' },
+  ];
   protected readonly kinds: { id: 'all' | ProjectKind; label: string }[] = [
     { id: 'all', label: 'Tous' },
     { id: 'web', label: KIND_LABELS.web },

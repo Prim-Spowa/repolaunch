@@ -66,10 +66,23 @@ export class AppStore {
     }
     return counts;
   });
+  /** Filtre par visibilité (US-50) : tous, publics ou privés. */
+  readonly visibilityFilter = signal<'all' | 'public' | 'private'>('all');
+  readonly visibilityCounts = computed(() => {
+    const all = this.projects().length;
+    const priv = this.projects().filter((p) => p.private).length;
+    return { all, public: all - priv, private: priv };
+  });
   readonly filteredProjects = computed(() => {
     const q = this.search();
     const kind = this.kindFilter();
-    return this.projects().filter((p) => (kind === 'all' || p.kinds.includes(kind)) && matchesSearch(p, q));
+    const vis = this.visibilityFilter();
+    return this.projects().filter(
+      (p) =>
+        (kind === 'all' || p.kinds.includes(kind)) &&
+        (vis === 'all' || (vis === 'private') === p.private) &&
+        matchesSearch(p, q),
+    );
   });
 
   readonly selected = computed(() => this.projects().find((p) => p.id === this.selectedId()) ?? null);

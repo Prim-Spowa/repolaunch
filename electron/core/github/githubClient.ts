@@ -82,7 +82,7 @@ export class GitHubClient {
 
   async listRepos(): Promise<RepoSummary[]> {
     const repos: RepoSummary[] = [];
-    let url: string | null = `${API}/user/repos?affiliation=owner&sort=pushed&per_page=100`;
+    let url: string | null = `${API}/user/repos?affiliation=owner&visibility=all&sort=pushed&per_page=100`;
     // Garde-fou : 50 pages × 100 dépôts.
     for (let page = 0; url && page < 50; page++) {
       const res = await this.get(url);

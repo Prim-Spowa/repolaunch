@@ -295,4 +295,20 @@ describe('App', () => {
     profile.click();
     expect(opened).toEqual(['https://github.com/']);
   });
+
+  it('filtre les dépôts publics ou privés, et propose d’autoriser les privés manquants (US-50)', async () => {
+    const { el, fixture } = await render();
+    const names = () => [...el.querySelectorAll('.card-name')].map((n) => n.textContent);
+    el.querySelector<HTMLButtonElement>('[data-testid="vis-private"]')!.click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Portfolio']);
+    el.querySelector<HTMLButtonElement>('[data-testid="kind-cli"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="no-match"]')!.textContent).toContain('privés');
+    el.querySelector<HTMLButtonElement>('[data-testid="vis-public"]')!.click();
+    el.querySelector<HTMLButtonElement>('[data-testid="kind-all"]')!.click();
+    fixture.detectChanges();
+    expect(names()).toHaveLength(8);
+    expect(el.querySelector('[data-testid="private-hint"]')!.textContent).toContain('Un dépôt privé manque');
+  });
 });

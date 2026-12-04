@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { Notification, safeStorage, shell, type BrowserWindow } from 'electron';
 import type { SecretStore } from './core/auth/tokenService';
 import type { Notifier } from './core/projectService';
+import type { UpdateEngine } from './core/update/selfUpdater';
 
 /**
  * Jetons chiffrés par `safeStorage` (DPAPI sous Windows : déchiffrables uniquement par ta session).
@@ -73,4 +74,29 @@ export function openExternalSafe(url: string): void {
     return;
   }
   if (parsed.protocol === 'http:' || parsed.protocol === 'https:') void shell.openExternal(parsed.toString());
+}
+
+/** Moteur de mise à jour réel : electron-updater lit `latest.yml` dans les Releases GitHub (configuré dans package.json). */
+export function createElectronUpdateEngine(): UpdateEngine {
+  // Chargé à la demande : inutile (et indisponible) tant qu'on ne met pas à jour.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { autoUpdater } = require('electron-updater') as typeof import('electron-updater');
+  autoUpdater.autoDownload = false; // on ne télécharge qu'après le clic
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.allowDowngrade = false;
+  return {
+    checkForUpdates: async () => {
+      const r = await autoUpdater.checkForUpdates();
+      return r ? { updateInfo: { version: r.updateInfo.version } } : null;
+    },
+    downloadUpdate: () => autoUpdater.downloadUpdate(),
+    onProgress: (cb) => {
+      const listener = (p: { percent: number }) => cb(p.percent);
+      autoUpdater.on('download-progress', listener);
+      return () => void autoUpdater.removeListener('download-progress', listener);
+    },
+    // silencieux (pas d'assistant) et relance automatique après l'installation
+    quitAndInstall: () => autoUpdater.quitAndInstall(true, true),
+  };
 }

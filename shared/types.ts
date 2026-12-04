@@ -56,6 +56,14 @@ export interface SelfUpdateInfo {
   error?: string;
 }
 
+/** Avancement de la mise à jour de RepoLaunch par le bouton (US-51). */
+export interface SelfUpdateEvent {
+  state: 'checking' | 'downloading' | 'installing' | 'error';
+  percent?: number;
+  version?: string;
+  message?: string;
+}
+
 export type RunState = 'stopped' | 'preparing' | 'running' | 'failed';
 
 /** Projet = dépôt GitHub + état local (US-08). */

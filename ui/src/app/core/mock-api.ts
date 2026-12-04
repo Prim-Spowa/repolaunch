@@ -80,6 +80,11 @@ export function createMockApi(): RepoLaunchApi {
     return out;
   };
   const custom: Record<string, CustomCommands> = {};
+  const selfUpdate = async () => {
+    emit('self:update', { state: 'checking' });
+    for (const percent of [0, 50, 100]) emit('self:update', { state: 'downloading', percent, version: '0.6.0' });
+    emit('self:update', { state: 'installing', version: '0.6.0' });
+  };
   const tools: ToolInfo[] = [
     { id: 'git', label: 'Git', installed: true, version: '2.51.0', details: null, available: null, updateKnown: true, manualUrl: 'https://git-scm.com', installCommand: 'winget upgrade --id Git.Git -e', impacted: [
       { projectId: 'Prim-Spowa/Voxtrait', name: 'Voxtrait', range: null, running: true, compatible: null },
@@ -205,6 +210,7 @@ export function createMockApi(): RepoLaunchApi {
         if (proj) proj.workdir = '';
       },
     },
+    self: { update: selfUpdate },
     tools: {
       list: async () => tools,
       update: async (id) => {

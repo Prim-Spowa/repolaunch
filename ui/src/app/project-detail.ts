@@ -64,10 +64,10 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
             <p class="small" data-testid="self-version">
               <span class="badge" [class]="'badge ' + selfUpdateTone(u)">{{ describeSelfUpdate(u) }}</span>
               @if (u.state === 'behind') {
-                <span class="muted">
-                  Pour passer à la {{ u.latest }} : récupère les nouveautés (git pull dans le dossier de RepoLaunch, ou « Mettre à jour » ci-dessus s'il est cloné ici),
-                  puis relance <span class="mono">creer-executable.cmd</span>.
-                </span>
+                <button class="btn btn-sm btn-accent" data-testid="update-self-detail" [disabled]="store.selfUpdating()" (click)="store.updateSelf()">
+                  ⬆ Mettre à jour vers {{ u.latest }}
+                </button>
+                <span class="muted">Fonctionne dans l'application installée ; l'application se relance toute seule.</span>
               }
               @if (u.error) {
                 <span class="warn-text">{{ u.error }}</span>

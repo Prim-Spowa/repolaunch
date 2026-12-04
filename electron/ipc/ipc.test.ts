@@ -77,6 +77,15 @@ describe('handlers IPC', () => {
     expect(await invokeSafely(h['projects.launch'], ['Prim-Spowa/x'])).toEqual({ ok: true, value: undefined });
   });
 
+  it('self.update délègue au SelfUpdater, ou signale qu’il est indisponible', async () => {
+    const d = deps();
+    expect(await invokeSafely(createHandlers(d)['self.update'], [])).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    const install = vi.fn(async () => undefined);
+    d.selfUpdater = { install } as never;
+    expect(await invokeSafely(createHandlers(d)['self.update'], [])).toEqual({ ok: true, value: undefined });
+    expect(install).toHaveBeenCalledOnce();
+  });
+
   it('conserve le code des erreurs métier', async () => {
     const res = await invokeSafely(async () => {
       throw new AppError('PULL_REFUSED', 'non');

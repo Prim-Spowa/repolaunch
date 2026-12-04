@@ -1,0 +1,38 @@
+# Publie l'installateur Windows dans les Releases GitHub quand on pousse un tag « v* ».
+# C'est ce que le bouton « Mettre à jour RepoLaunch » télécharge (latest.yml + Setup.exe).
+# Lancement : `git tag v0.6.0 && git push origin v0.6.0` (le tag doit être égal à la version du package.json).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # créer la Release et y déposer les fichiers
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      NODE_VERSION: 24.15.0 # doit satisfaire "engines" de package.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Node.js ${{ env.NODE_VERSION }} (téléchargé depuis nodejs.org)
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\node.zip"
+          Invoke-WebRequest "https://nodejs.org/dist/v$env:NODE_VERSION/node-v$env:NODE_VERSION-win-x64.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\node"
+          Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\node\node-v$env:NODE_VERSION-win-x64"
+      - name: Le tag correspond à la version du package.json
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} différent de la version v$v du package.json." }
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:ui
+      - name: Compiler et publier l'installateur
+        run: npm run dist:publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

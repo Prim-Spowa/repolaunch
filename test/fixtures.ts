@@ -18,6 +18,11 @@ export const FIXTURES: Record<string, Record<string, string | object>> = {
     'package-lock.json': '{}',
     'action.yml': 'name: FlakeRadar',
   },
+  Runic: {
+    'project.godot': 'config_version=5\n\n[application]\n\nconfig/features=PackedStringArray("4.7")\n',
+    // Un package.json ne doit pas faire passer un jeu Godot pour un site web.
+    'package.json': { name: 'runic', scripts: { start: 'node x.mjs' } },
+  },
   PRAtlas: {
     'package.json': {
       name: 'pratlas',

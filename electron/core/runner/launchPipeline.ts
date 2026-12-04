@@ -6,6 +6,7 @@ import { AppError } from '../errors';
 import type { GitRunner } from '../git/gitRunner';
 import type { PrereqService } from '../prereqs/prereqs';
 import type { DockerDaemon } from '../prereqs/docker';
+import type { GodotInstaller } from '../godot/godotInstaller';
 import { loadProjectContext } from '../recipes/context';
 import { resolvePlan } from '../recipes/registry';
 import { planHash, toPlanView, type Plan, type PlanStep } from '../recipes/types';
@@ -29,6 +30,7 @@ export interface PipelineDeps {
   pm: ProcessManager;
   prereqs: Pick<PrereqService, 'check' | 'install' | 'env'>;
   docker: Pick<DockerDaemon, 'ensureRunning'>;
+  godot: Pick<GodotInstaller, 'ensure'>;
   terminal: TerminalLauncher;
   ui: LaunchUi;
   openExternal(url: string): void;
@@ -257,6 +259,10 @@ export class LaunchPipeline {
         this.d.pm.system(projectId, PREP, `${step.to} créé à partir de ${step.from}.`);
         return false;
       }
+      case 'ensureGodot':
+        // Les étapes suivantes et le jeu lisent le chemin dans GODOT_BIN.
+        env['GODOT_BIN'] = await this.d.godot.ensure(step.version, (m) => this.d.pm.system(projectId, PREP, m));
+        return false;
       case 'ensureDocker':
         await this.d.docker.ensureRunning((m) => this.d.pm.system(projectId, PREP, m));
         return false;

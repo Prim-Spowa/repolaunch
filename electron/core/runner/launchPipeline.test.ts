@@ -92,6 +92,12 @@ async function harness(root: string, opts: { ui?: Partial<LaunchUi>; missing?: s
       },
     },
     docker: { ensureRunning: async () => void h.commands.push('<ensureDocker>') },
+    godot: {
+      ensure: async (version) => {
+        h.commands.push(`<ensureGodot ${version}>`);
+        return '/faux/godot';
+      },
+    },
     terminal: { open: (cwd, script) => void h.terminals.push({ cwd, script }) },
     ui: {
       confirmPlan: async () => {

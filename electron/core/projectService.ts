@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { readFile, rename, writeFile } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import semver from 'semver';
 import type { CustomCommands, PortfolioPreview, ProjectKind, ProjectStatus, ProjectView, RepoSummary, RunState, SelfUpdateInfo } from '../../shared/types';
-import { detectFormat, detectPortfolioFile, formatJson, mergePortfolio } from './portfolio/portfolio';
+import { detectFormat, detectPortfolioFile, formatJson, isSafeSvg, logoFile, mergePortfolio } from './portfolio/portfolio';
 import { AppError } from './errors';
 import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
@@ -358,16 +358,79 @@ export class ProjectService {
   }
 
   /**
-   * Réécrit le fichier des projets dans le clone local du Portfolio (écriture atomique, format
-   * d'origine conservé). Ne commite ni ne pousse : c'est à l'utilisateur de le faire.
+   * Met à jour le Portfolio : se synchronise avec GitHub, réécrit le fichier des projets (écriture
+   * atomique, format d'origine conservé) et copie les logos, puis commite et pousse sur la branche
+   * par défaut (`main`). Seuls ces fichiers sont commités ; le reste du dossier n'est pas touché.
    */
   async portfolioWrite(): Promise<PortfolioPreview> {
-    const { preview, path, content } = await this.preparePortfolio();
+    const settings = await this.d.settings.get();
+    const portfolioId = this.portfolioRepoId(settings.portfolioRepo);
+    const view = portfolioId ? (await this.list()).find((p) => p.id === portfolioId) : undefined;
+    if (view?.localPath) await this.syncPortfolioClone(view.localPath, this.repoById(view.id).defaultBranch);
+
+    const { preview, path, content, logoFiles, root } = await this.preparePortfolio();
     const tmp = `${path}.repolaunch.tmp`;
     await writeFile(tmp, content, 'utf8');
     await rename(tmp, path);
-    await this.checkOne(preview.portfolioRepo).catch(() => undefined); // badge « Modifications locales »
-    return preview;
+    for (const f of logoFiles) {
+      const dest = resolve(root, f.rel);
+      await mkdir(dirname(dest), { recursive: true });
+      await writeFile(dest, f.text, 'utf8');
+    }
+
+    const branch = this.repoById(preview.portfolioRepo).defaultBranch;
+    const paths = [preview.file, ...logoFiles.map((f) => f.rel)];
+    await this.d.git.run(['add', '--', ...paths], root);
+    const staged = await this.d.git.run(['diff', '--cached', '--name-only', '--', ...paths], root);
+    let pushed = false;
+    if (staged.stdout.trim()) {
+      const identity = await this.commitIdentity(root);
+      await this.d.git.run([...identity, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Met à jour la liste des projets (RepoLaunch)', '--', ...paths], root);
+      await this.d.git.run(['push', 'origin', `HEAD:${branch}`], root, { auth: true });
+      pushed = true;
+    }
+    await this.checkOne(preview.portfolioRepo).catch(() => undefined);
+    return { ...preview, pushed };
+  }
+
+  private repoById(id: string): RepoSummary {
+    return this.repos.find((r) => r.id === id)!;
+  }
+
+  /** Identité de commit : celle de Git si elle est configurée, sinon une identité par défaut. */
+  private async commitIdentity(cwd: string): Promise<string[]> {
+    const has = async (key: string): Promise<boolean> => {
+      try {
+        return (await this.d.git.run(['config', '--get', key], cwd)).stdout.trim().length > 0;
+      } catch {
+        return false;
+      }
+    };
+    if ((await has('user.name')) && (await has('user.email'))) return [];
+    return ['-c', 'user.name=RepoLaunch', '-c', 'user.email=repolaunch@users.noreply.github.com'];
+  }
+
+  /** Vérifie que le clone est sur la branche par défaut puis le met à jour (avance rapide uniquement). */
+  private async syncPortfolioClone(dir: string, branch: string): Promise<void> {
+    const current = (await this.d.git.run(['rev-parse', '--abbrev-ref', 'HEAD'], dir)).stdout.trim();
+    if (current !== branch) {
+      throw new AppError('INVALID_INPUT', `Le Portfolio est sur la branche « ${current} » : passe sur « ${branch} » avant de publier la mise à jour.`);
+    }
+    await this.d.git.run(['pull', '--ff-only', '--quiet'], dir, { auth: true });
+  }
+
+  /** Récupère le logo (`assets/logo.svg`) des dépôts cochés ; ceux qui n'en ont pas sont ignorés. */
+  private async fetchLogos(selected: RepoSummary[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    const get = this.d.github.getFileText;
+    if (!get) return out;
+    await Promise.all(
+      selected.map(async (r) => {
+        const text = await get.call(this.d.github, r.id, 'assets/logo.svg').catch(() => null);
+        if (isSafeSvg(text)) out.set(r.id, text);
+      }),
+    );
+    return out;
   }
 
   private portfolioRepoId(configured: string): string | null {
@@ -375,7 +438,7 @@ export class ProjectService {
     return this.repos.find((r) => r.name.toLowerCase() === 'portfolio')?.id ?? null;
   }
 
-  private async preparePortfolio(): Promise<{ preview: PortfolioPreview; path: string; content: string }> {
+  private async preparePortfolio(): Promise<{ preview: PortfolioPreview; path: string; content: string; logoFiles: { rel: string; text: string }[]; root: string }> {
     const settings = await this.d.settings.get();
     const portfolioId = this.portfolioRepoId(settings.portfolioRepo);
     if (!portfolioId) {
@@ -409,11 +472,15 @@ export class ProjectService {
     const states = await this.d.projects.all();
     const selected = this.repos.filter((r) => states[r.id]?.inPortfolio && r.id !== portfolioId);
     const accountRepos = this.repos.filter((r) => r.id !== portfolioId);
-    const { entries, preview } = mergePortfolio(existing, selected, accountRepos);
+    const logos = await this.fetchLogos(selected);
+    const { entries, preview } = mergePortfolio(existing, selected, accountRepos, new Set(logos.keys()));
+    const logoFiles = selected.filter((r) => logos.has(r.id)).map((r) => ({ rel: logoFile(r.name), text: logos.get(r.id)! }));
     return {
       preview: { portfolioRepo: portfolioId, file: rel, ...preview },
       path,
       content: formatJson(entries, detectFormat(text)),
+      logoFiles,
+      root: view.localPath,
     };
   }
 

@@ -137,7 +137,7 @@ describe('App', () => {
     let written = false;
     api.portfolio.write = async () => {
       written = true;
-      return { portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: ['FlakeRadar'], updated: [], removed: [], kept: [] };
+      return { portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: ['FlakeRadar'], updated: [], removed: [], kept: [], pushed: true };
     };
     const { el, fixture, store } = await render();
     store.select('Prim-Spowa/FlakeRadar');
@@ -158,7 +158,7 @@ describe('App', () => {
     fixture.detectChanges();
     expect(written).toBe(true);
     expect(el.querySelector('[aria-label="Mise à jour du portfolio"]')).toBeNull();
-    expect(el.querySelector('.toast')!.textContent).toContain('commit et push');
+    expect(el.querySelector('.toast')!.textContent).toContain('poussé sur GitHub');
   });
 
   it('pas de case à cocher sur le Portfolio lui-même', async () => {

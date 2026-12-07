@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { AppStore } from './core/app-store';
 
-/** Aperçu de la mise à jour du portfolio avant écriture (US-39). */
+/** Aperçu de la mise à jour du portfolio avant publication (US-39). */
 @Component({
   selector: 'rl-portfolio-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,13 +37,14 @@ import { AppStore } from './core/app-store';
             <ul class="plain">@for (t of pv.kept; track t) {<li>{{ t }}</li>}</ul>
           }
           <p class="muted small">
-            Les champs déjà présents dans le fichier (retouches manuelles) sont conservés. Rien n'est commité ni poussé :
-            tu relis le fichier, puis tu fais commit et push du Portfolio.
+            Les champs déjà présents dans le fichier (retouches manuelles) sont conservés. Les logos des projets
+            (<span class="mono">assets/logo.svg</span>) sont copiés dans le Portfolio. Le changement est ensuite
+            commité et poussé directement sur la branche principale du Portfolio.
           </p>
           <div class="dialog-actions">
             <button class="btn" (click)="store.portfolioPreview.set(null)">Annuler</button>
             <button class="btn btn-primary" data-testid="write-portfolio" [disabled]="busy() || nothingToDo(pv)" (click)="write()">
-              Écrire le fichier
+              Mettre à jour et publier
             </button>
           </div>
         </div>

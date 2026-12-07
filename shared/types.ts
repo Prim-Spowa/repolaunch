@@ -101,6 +101,8 @@ export interface PortfolioPreview {
   removed: string[];
   /** Entrées sans dépôt GitHub correspondant, laissées telles quelles. */
   kept: string[];
+  /** Renseigné après écriture : vrai si les changements ont été commités et poussés sur la branche par défaut. */
+  pushed?: boolean;
 }
 
 export type StepState = 'pending' | 'running' | 'done' | 'skipped' | 'failed';

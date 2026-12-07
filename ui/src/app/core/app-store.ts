@@ -319,7 +319,7 @@ export class AppStore {
       const pv = await this.api.portfolio.write();
       this.portfolioPreview.set(null);
       const name = this.projects().find((p) => p.id === pv.portfolioRepo)?.name ?? pv.portfolioRepo;
-      this.toast('info', `${pv.file} mis à jour dans ${name}. Relis-le, puis commit et push du Portfolio.`);
+      this.toast('info', pv.pushed ? `${name} mis à jour et poussé sur GitHub (${pv.file}).` : `${name} était déjà à jour : rien à pousser.`);
     });
   }
 

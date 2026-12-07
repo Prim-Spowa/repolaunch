@@ -2,11 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject, v
 import { KIND_LABELS, describeSelfUpdate, describeStatus, relativeDate, runStateLabel, selfUpdateTone, statusTone } from '../../../shared/format';
 import type { ProjectKind } from '../../../shared/types';
 import { AppStore } from './core/app-store';
+import { ProjectLogo } from './project-logo';
 
 /** Liste des projets (US-07, US-08) : une carte par dépôt, avec type, statut et état d'exécution. */
 @Component({
   selector: 'rl-project-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ProjectLogo],
   template: `
     <div class="search">
       <input
@@ -71,6 +73,7 @@ import { AppStore } from './core/app-store';
         >
           <div class="card-top">
             <span class="run-dot" [class]="'run-dot ' + p.runState" [title]="runStateLabel(p.runState)"></span>
+            <rl-logo [name]="p.name" [size]="22" />
             <span class="card-name">{{ p.name }}</span>
             @if (p.private) {
               <span class="tag">Privé</span>

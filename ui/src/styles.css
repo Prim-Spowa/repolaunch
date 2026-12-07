@@ -130,6 +130,7 @@ rl-project-detail > .detail { flex: 1; }
 /* Détail */
 .detail { display: flex; flex-direction: column; min-height: 0; padding: 18px 22px; gap: 12px; overflow: hidden; }
 .detail.empty { display: grid; place-items: center; }
+.detail-title { display: flex; align-items: center; gap: 12px; }
 .detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .detail-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 

@@ -110,3 +110,15 @@ export function selfUpdateTone(u: SelfUpdateInfo | null): 'ok' | 'warn' | 'dange
   if (!u) return 'muted';
   return u.state === 'upToDate' ? 'ok' : u.state === 'behind' ? 'warn' : 'muted';
 }
+
+/** Dépôts qui ont un logo embarqué dans l'application (`ui/public/logos/<nom en minuscules>.svg`). */
+export const LOGO_NAMES: ReadonlySet<string> = new Set([
+  'agentgate', 'claudios', 'feuvert', 'flakeradar', 'mcp-gen', 'portfolio', 'pratlas', 'repolaunch',
+  'runic', 'secu-echo', 'specreview', 'testpilot-local', 'tokenscope', 'vigiescripts', 'voxtrait',
+]);
+
+/** Chemin (relatif à l'application) du logo d'un dépôt, ou `null` s'il n'en a pas. */
+export function logoPath(repoName: string): string | null {
+  const key = repoName.toLowerCase();
+  return LOGO_NAMES.has(key) ? `logos/${key}.svg` : null;
+}

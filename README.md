@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="Logo RepoLaunch" width="96" height="96">
+</p>
+
 # RepoLaunch
 
 Application Windows qui relie ton compte GitHub, liste tes dépôts et **lance n'importe quel projet en un clic** :

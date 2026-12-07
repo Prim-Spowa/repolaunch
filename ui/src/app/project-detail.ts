@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { describeSelfUpdate, describeStatus, runStateLabel, selfUpdateTone, statusTone } from '../../../shared/format';
 import type { StepState } from '../../../shared/types';
 import { AppStore } from './core/app-store';
+import { ProjectLogo } from './project-logo';
 
 const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', done: '✓', skipped: '–', failed: '✕' };
 
@@ -12,14 +13,18 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
 @Component({
   selector: 'rl-project-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ProjectLogo],
   template: `
     @if (project(); as p) {
       <section class="detail">
         <header class="detail-head">
-          <div>
-            <h1>{{ p.name }}</h1>
-            <div class="muted small">
-              {{ p.owner }} · {{ p.defaultBranch }}
+          <div class="detail-title">
+            <rl-logo [name]="p.name" [size]="44" />
+            <div>
+              <h1>{{ p.name }}</h1>
+              <div class="muted small">
+                {{ p.owner }} · {{ p.defaultBranch }}
+              </div>
             </div>
           </div>
           <div class="row">

@@ -386,11 +386,35 @@ export class ProjectService {
     if (staged.stdout.trim()) {
       const identity = await this.commitIdentity(root);
       await this.d.git.run([...identity, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Met à jour la liste des projets (RepoLaunch)', '--', ...paths], root);
-      await this.d.git.run(['push', 'origin', `HEAD:${branch}`], root, { auth: true });
+      await this.pushWithFallback(root, branch);
       pushed = true;
     }
     await this.checkOne(preview.portfolioRepo).catch(() => undefined);
     return { ...preview, pushed };
+  }
+
+  /**
+   * Pousse avec le jeton de RepoLaunch ; s'il est refusé (la GitHub App est en lecture seule), réessaie
+   * avec les identifiants Git de l'utilisateur (Git Credential Manager), comme un `git push` à la main.
+   */
+  private async pushWithFallback(cwd: string, branch: string): Promise<void> {
+    const args = ['push', 'origin', `HEAD:${branch}`];
+    try {
+      await this.d.git.run(args, cwd, { auth: true });
+    } catch (err) {
+      if (!(err instanceof AppError) || !/\b(403|401)\b|denied|Permission/i.test(err.message)) throw err;
+      try {
+        await this.d.git.run(args, cwd);
+      } catch (second) {
+        throw new AppError(
+          'GIT',
+          "Push refusé. Le jeton de RepoLaunch est en lecture seule et Git n'a pas d'identifiants enregistrés pour GitHub. " +
+            "Soit tu donnes à la GitHub App RepoLaunch la permission « Contents : Read and write » (GitHub → Settings → Developer settings → GitHub Apps), " +
+            "soit tu fais un `git push` une fois à la main dans le clone du Portfolio pour enregistrer tes identifiants. " +
+            `Détail : ${second instanceof Error ? second.message : String(second)}`,
+        );
+      }
+    }
   }
 
   private repoById(id: string): RepoSummary {

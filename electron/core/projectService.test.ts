@@ -32,7 +32,7 @@ async function service(repos: RepoSummary[], notificationsOn = true, extra: Serv
   const svc = new ProjectService({
     ...extra,
     github: { listRepos: async () => repos, ...extra.github },
-    git: new GitRunner(new NodeCommandExecutor(), null),
+    git: extra.git ?? new GitRunner(new NodeCommandExecutor(), null),
     projects,
     settings,
     pm,
@@ -378,6 +378,25 @@ describe('mise à jour du portfolio (US-38, US-39, US-40)', () => {
 
     // Deuxième clic : plus rien à changer, rien n'est poussé.
     expect((await svc.portfolioWrite()).pushed).toBe(false);
+    expect(git(remote, 'log', '--oneline', 'main').trim().split('\n')).toHaveLength(3);
+  });
+
+  it('si le jeton de RepoLaunch est refusé au push (403), réessaie avec les identifiants Git', async () => {
+    const real = new GitRunner(new NodeCommandExecutor(), null);
+    const calls: { push: boolean; auth: boolean | undefined }[] = [];
+    const git403 = {
+      run: async (args: string[], cwd?: string, opts: { auth?: boolean } = {}) => {
+        if (args[0] === 'push') {
+          calls.push({ push: true, auth: opts.auth });
+          if (opts.auth) throw new AppError('GIT', "git push a échoué : remote: Permission to X denied. The requested URL returned error: 403");
+        }
+        return real.run(args, cwd, opts);
+      },
+    };
+    const { svc, remote } = await withPortfolio({ git: git403 as never });
+    await svc.setInPortfolio('Prim-Spowa/FlakeRadar', true);
+    expect((await svc.portfolioWrite()).pushed).toBe(true);
+    expect(calls).toEqual([{ push: true, auth: true }, { push: true, auth: undefined }]);
     expect(git(remote, 'log', '--oneline', 'main').trim().split('\n')).toHaveLength(3);
   });
 

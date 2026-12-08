@@ -142,7 +142,7 @@ Le dépôt **RepoLaunch** lui-même apparaît avec la mention « Cette applicati
    - ceux **complétés** (champs manquants remplis) ;
    - ceux **retirés** (décochés) ;
    - les entrées **conservées telles quelles**, c'est-à-dire sans dépôt GitHub correspondant.
-3. Clique sur **Mettre à jour et publier**. RepoLaunch met d'abord le clone du Portfolio à jour (il doit être sur la branche principale), réécrit `src/data/projects.json` en gardant ton format (tabulations, fins de ligne Windows, listes de technologies sur une ligne) et copie les logos des projets (`assets/logo.svg` de chaque dépôt) dans `public/logos/`.
+3. Clique sur **Mettre à jour et publier**. RepoLaunch met d'abord le clone du Portfolio à jour (il doit être sur la branche principale), réécrit `src/data/projects.json` en gardant ton format (tabulations, fins de ligne Windows, listes de technologies sur une ligne).
 4. Il commite ensuite uniquement ces fichiers et les pousse directement sur la branche principale du Portfolio. S'il n'y a rien à changer, rien n'est poussé.
 
 Contenu généré pour chaque projet :

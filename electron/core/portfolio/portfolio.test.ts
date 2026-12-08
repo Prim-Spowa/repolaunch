@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepoSummary } from '../../../shared/types';
-import { detectFormat, entryFromRepo, formatJson, isSafeSvg, logoFile, logoUrl, mergePortfolio, slugify } from './portfolio';
+import { detectFormat, entryFromRepo, formatJson, mergePortfolio, slugify } from './portfolio';
 
 function repo(name: string, extra: Partial<RepoSummary> = {}): RepoSummary {
   return {
@@ -49,33 +49,6 @@ describe('entryFromRepo', () => {
   it('slugify', () => {
     expect(slugify('mcp-gen')).toBe('mcp-gen');
     expect(slugify('Mon Projet Été')).toBe('mon-projet-ete');
-  });
-});
-
-describe('logos', () => {
-  it('ajoute le logo à l’entrée générée, et le conserve s’il existe déjà', () => {
-    expect(entryFromRepo(repo('FlakeRadar'), logoUrl('FlakeRadar'))).toHaveProperty('logo', '/logos/flakeradar.svg');
-    const all = [repo('FlakeRadar')];
-    const added = mergePortfolio([], all, all, new Set(['Prim-Spowa/FlakeRadar']));
-    expect((added.entries[0] as { logo: string }).logo).toBe('/logos/flakeradar.svg');
-    const existing = [{ id: 'flakeradar', titre: 'FlakeRadar', logo: '/mon-logo.svg' }];
-    const kept = mergePortfolio(existing, all, all, new Set(['Prim-Spowa/FlakeRadar']));
-    expect((kept.entries[0] as { logo: string }).logo).toBe('/mon-logo.svg');
-    const filled = mergePortfolio([{ id: 'flakeradar', titre: 'FlakeRadar' }], all, all, new Set(['Prim-Spowa/FlakeRadar']));
-    expect(filled.preview.updated[0]!.fields).toContain('logo');
-  });
-
-  it('place les logos dans public/logos', () => {
-    expect(logoFile('Secu-Echo')).toBe('public/logos/secu-echo.svg');
-  });
-
-  it('refuse un SVG avec script ou trop gros', () => {
-    expect(isSafeSvg('<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>')).toBe(true);
-    expect(isSafeSvg('<svg><script>alert(1)</script></svg>')).toBe(false);
-    expect(isSafeSvg('<svg onload="x()"></svg>')).toBe(false);
-    expect(isSafeSvg('<html></html>')).toBe(false);
-    expect(isSafeSvg(null)).toBe(false);
-    expect(isSafeSvg('<svg>' + 'a'.repeat(60_000) + '</svg>')).toBe(false);
   });
 });
 

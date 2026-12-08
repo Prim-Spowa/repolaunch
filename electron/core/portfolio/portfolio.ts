@@ -22,8 +22,6 @@ export interface PortfolioEntry {
   description?: string;
   technologies?: string[];
   lien?: string;
-  /** Chemin du logo sur le site (ex. `/logos/flakeradar.svg`), copié depuis `assets/logo.svg` du dépôt. */
-  logo?: string;
   [key: string]: unknown;
 }
 
@@ -57,7 +55,7 @@ function normUrl(url: unknown): string | null {
 }
 
 /** Entrée générée à partir d'un dépôt. Un dépôt privé n'expose son lien que via `homepage`. */
-export function entryFromRepo(repo: RepoSummary, logo?: string): PortfolioEntry {
+export function entryFromRepo(repo: RepoSummary): PortfolioEntry {
   const technologies = [...new Set([repo.language, ...repo.topics].filter((t): t is string => !!t && t.trim().length > 0))];
   const lien = repo.homepage?.trim() || (repo.private ? undefined : repo.htmlUrl);
   return {
@@ -66,18 +64,7 @@ export function entryFromRepo(repo: RepoSummary, logo?: string): PortfolioEntry 
     ...(repo.description ? { description: repo.description } : {}),
     ...(technologies.length ? { technologies } : {}),
     ...(lien ? { lien } : {}),
-    ...(logo ? { logo } : {}),
   };
-}
-
-/** Dossier des logos dans le dépôt du Portfolio, et chemin public correspondant. */
-export const PORTFOLIO_LOGO_DIR = 'public/logos';
-export const logoUrl = (repoName: string): string => `/logos/${slugify(repoName)}.svg`;
-export const logoFile = (repoName: string): string => `${PORTFOLIO_LOGO_DIR}/${slugify(repoName)}.svg`;
-
-/** Un logo SVG est accepté s'il est petit et ne contient aucun script (il sera servi par le site). */
-export function isSafeSvg(text: string | null | undefined): text is string {
-  return !!text && text.length <= 50_000 && /<svg[\s>]/i.test(text) && !/<script|\son\w+\s*=|javascript:|<foreignObject/i.test(text);
 }
 
 function matches(entry: Record<string, unknown>, repo: RepoSummary): boolean {
@@ -95,13 +82,11 @@ function isEntryObject(v: unknown): v is Record<string, unknown> {
  * @param existing contenu actuel du fichier (doit être une liste)
  * @param selected dépôts cochés « Afficher dans le portfolio »
  * @param accountRepos tous les dépôts du compte (pour savoir ce qui peut être retiré)
- * @param logos identifiants des dépôts dont le logo (`assets/logo.svg`) a été récupéré
  */
 export function mergePortfolio(
   existing: unknown,
   selected: RepoSummary[],
   accountRepos: RepoSummary[],
-  logos: ReadonlySet<string> = new Set(),
 ): { entries: unknown[]; preview: Omit<PortfolioPreview, 'file' | 'portfolioRepo'> } {
   if (!Array.isArray(existing)) {
     throw new AppError('INVALID_INPUT', "Le fichier des projets du portfolio n'est pas une liste JSON : il n'a pas été modifié.");
@@ -132,7 +117,7 @@ export function mergePortfolio(
       preview.removed.push(label);
       continue;
     }
-    const generated = entryFromRepo(repo, logos.has(repo.id) ? logoUrl(repo.name) : undefined);
+    const generated = entryFromRepo(repo);
     const filled: string[] = [];
     const next: Record<string, unknown> = { ...item };
     for (const [key, value] of Object.entries(generated)) {
@@ -149,7 +134,7 @@ export function mergePortfolio(
     .filter((r) => !handled.has(r.id))
     .sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''));
   for (const repo of additions) {
-    const entry = entryFromRepo(repo, logos.has(repo.id) ? logoUrl(repo.name) : undefined);
+    const entry = entryFromRepo(repo);
     entries.push(entry);
     preview.added.push(entry.titre);
   }

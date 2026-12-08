@@ -37,8 +37,7 @@ import { AppStore } from './core/app-store';
             <ul class="plain">@for (t of pv.kept; track t) {<li>{{ t }}</li>}</ul>
           }
           <p class="muted small">
-            Les champs déjà présents dans le fichier (retouches manuelles) sont conservés. Les logos des projets
-            (<span class="mono">assets/logo.svg</span>) sont copiés dans le Portfolio. Le changement est ensuite
+            Les champs déjà présents dans le fichier (retouches manuelles) sont conservés. Le changement est ensuite
             commité et poussé directement sur la branche principale du Portfolio.
           </p>
           <div class="dialog-actions">

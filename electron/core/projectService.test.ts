@@ -352,11 +352,8 @@ describe('mise à jour du portfolio (US-38, US-39, US-40)', () => {
     ]);
   });
 
-  it('aperçu puis publication : format conservé, logo copié, commit poussé sur main', async () => {
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
-    const { svc, dir, statuses, remote } = await withPortfolio({
-      github: { getFileText: async (id: string, path: string) => (id.endsWith('FlakeRadar') && path === 'assets/logo.svg' ? svg : null) },
-    });
+  it('aperçu puis publication : format conservé, commit poussé sur main', async () => {
+    const { svc, dir, statuses, remote } = await withPortfolio();
     await svc.setInPortfolio('Prim-Spowa/FlakeRadar', true);
     const preview = await svc.portfolioPreview();
     expect(preview).toEqual({ portfolioRepo: 'Prim-Spowa/Portfolio', file: 'src/data/projects.json', added: ['FlakeRadar'], updated: [], removed: [], kept: ['Exemple de projet'] });
@@ -367,13 +364,10 @@ describe('mise à jour du portfolio (US-38, US-39, US-40)', () => {
     const text = await readFileUtf8(join(dir, 'src', 'data', 'projects.json'));
     expect(text.startsWith(REAL_FILE.slice(0, -5))).toBe(true); // entrée existante intacte
     expect(text).toContain('\r\n\t\t"id": "flakeradar",\r\n');
-    expect(text).toContain('"logo": "/logos/flakeradar.svg"');
     expect(text.endsWith(']\r\n')).toBe(true);
     expect(JSON.parse(text)).toHaveLength(2);
-    expect(await readFileUtf8(join(dir, 'public', 'logos', 'flakeradar.svg'))).toBe(svg);
     expect(git(dir, 'log', '--oneline').trim().split('\n')).toHaveLength(3); // init + projets + mise à jour
     expect(git(remote, 'log', '--oneline', 'main').trim().split('\n')).toHaveLength(3); // poussé sur main
-    expect(git(remote, 'show', 'main:public/logos/flakeradar.svg')).toContain('<svg');
     expect(statuses.at(-1)![1].flags).not.toContain('dirty');
 
     // Deuxième clic : plus rien à changer, rien n'est poussé.

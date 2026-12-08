@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { readFile, rename, writeFile } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import semver from 'semver';
 import type { CustomCommands, PortfolioPreview, ProjectKind, ProjectStatus, ProjectView, RepoSummary, RunState, SelfUpdateInfo } from '../../shared/types';
-import { detectFormat, detectPortfolioFile, formatJson, isSafeSvg, logoFile, mergePortfolio } from './portfolio/portfolio';
+import { detectFormat, detectPortfolioFile, formatJson, mergePortfolio } from './portfolio/portfolio';
 import { AppError } from './errors';
 import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
@@ -359,7 +359,7 @@ export class ProjectService {
 
   /**
    * Met à jour le Portfolio : se synchronise avec GitHub, réécrit le fichier des projets (écriture
-   * atomique, format d'origine conservé) et copie les logos, puis commite et pousse sur la branche
+   * atomique, format d'origine conservé) puis commite et pousse sur la branche
    * par défaut (`main`). Seuls ces fichiers sont commités ; le reste du dossier n'est pas touché.
    */
   async portfolioWrite(): Promise<PortfolioPreview> {
@@ -368,18 +368,13 @@ export class ProjectService {
     const view = portfolioId ? (await this.list()).find((p) => p.id === portfolioId) : undefined;
     if (view?.localPath) await this.syncPortfolioClone(view.localPath, this.repoById(view.id).defaultBranch);
 
-    const { preview, path, content, logoFiles, root } = await this.preparePortfolio();
+    const { preview, path, content, root } = await this.preparePortfolio();
     const tmp = `${path}.repolaunch.tmp`;
     await writeFile(tmp, content, 'utf8');
     await rename(tmp, path);
-    for (const f of logoFiles) {
-      const dest = resolve(root, f.rel);
-      await mkdir(dirname(dest), { recursive: true });
-      await writeFile(dest, f.text, 'utf8');
-    }
 
     const branch = this.repoById(preview.portfolioRepo).defaultBranch;
-    const paths = [preview.file, ...logoFiles.map((f) => f.rel)];
+    const paths = [preview.file];
     await this.d.git.run(['add', '--', ...paths], root);
     const staged = await this.d.git.run(['diff', '--cached', '--name-only', '--', ...paths], root);
     let pushed = false;
@@ -443,26 +438,12 @@ export class ProjectService {
     await this.d.git.run(['pull', '--ff-only', '--quiet'], dir, { auth: true });
   }
 
-  /** Récupère le logo (`assets/logo.svg`) des dépôts cochés ; ceux qui n'en ont pas sont ignorés. */
-  private async fetchLogos(selected: RepoSummary[]): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
-    const get = this.d.github.getFileText;
-    if (!get) return out;
-    await Promise.all(
-      selected.map(async (r) => {
-        const text = await get.call(this.d.github, r.id, 'assets/logo.svg').catch(() => null);
-        if (isSafeSvg(text)) out.set(r.id, text);
-      }),
-    );
-    return out;
-  }
-
   private portfolioRepoId(configured: string): string | null {
     if (configured) return this.repos.some((r) => r.id === configured) ? configured : null;
     return this.repos.find((r) => r.name.toLowerCase() === 'portfolio')?.id ?? null;
   }
 
-  private async preparePortfolio(): Promise<{ preview: PortfolioPreview; path: string; content: string; logoFiles: { rel: string; text: string }[]; root: string }> {
+  private async preparePortfolio(): Promise<{ preview: PortfolioPreview; path: string; content: string; root: string }> {
     const settings = await this.d.settings.get();
     const portfolioId = this.portfolioRepoId(settings.portfolioRepo);
     if (!portfolioId) {
@@ -496,14 +477,11 @@ export class ProjectService {
     const states = await this.d.projects.all();
     const selected = this.repos.filter((r) => states[r.id]?.inPortfolio && r.id !== portfolioId);
     const accountRepos = this.repos.filter((r) => r.id !== portfolioId);
-    const logos = await this.fetchLogos(selected);
-    const { entries, preview } = mergePortfolio(existing, selected, accountRepos, new Set(logos.keys()));
-    const logoFiles = selected.filter((r) => logos.has(r.id)).map((r) => ({ rel: logoFile(r.name), text: logos.get(r.id)! }));
+    const { entries, preview } = mergePortfolio(existing, selected, accountRepos);
     return {
       preview: { portfolioRepo: portfolioId, file: rel, ...preview },
       path,
       content: formatJson(entries, detectFormat(text)),
-      logoFiles,
       root: view.localPath,
     };
   }

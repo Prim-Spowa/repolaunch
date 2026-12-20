@@ -27,10 +27,15 @@ jobs:
         run: |
           $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "version=$v" >> $env:GITHUB_OUTPUT
-          gh release view "v$v" --repo "$env:GITHUB_REPOSITORY" *> $null
-          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT; Write-Host "La Release v$v existe déjà : rien à faire." }
-          else { "exists=false" >> $env:GITHUB_OUTPUT }
+          $assets = gh release view "v$v" --repo "$env:GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -ne 0) { "exists=false" >> $env:GITHUB_OUTPUT; $global:LASTEXITCODE = 0; exit 0 }
           $global:LASTEXITCODE = 0
+          if ($assets -contains 'latest.yml' -and $assets -contains "RepoLaunch-Setup-$v.exe") {
+            "exists=true" >> $env:GITHUB_OUTPUT
+            Write-Host "La Release v$v existe déjà et est complète : rien à faire."
+          } else {
+            throw "La Release v$v existe mais est incomplète (fichiers : $($assets -join ', ')). Supprime-la (avec son tag) sur GitHub, puis relance ce workflow."
+          }
       - name: Node.js ${{ env.NODE_VERSION }} (téléchargé depuis nodejs.org)
         if: steps.version.outputs.exists == 'false'
         shell: pwsh
@@ -42,6 +47,15 @@ jobs:
       - name: Installer les dépendances
         if: steps.version.outputs.exists == 'false'
         run: npm ci
-      - name: Compiler et publier l'installateur v${{ steps.version.outputs.version }}
+      - name: Compiler l'installateur
         if: steps.version.outputs.exists == 'false'
-        run: npm run dist:publish
+        run: npm run dist
+      - name: Publier la Release v${{ steps.version.outputs.version }}
+        if: steps.version.outputs.exists == 'false'
+        shell: pwsh
+        # Création et envoi des fichiers en une seule commande : pas de course entre les envois.
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $files = @("release/RepoLaunch-Setup-$v.exe", "release/RepoLaunch-Setup-$v.exe.blockmap", "release/latest.yml")
+          foreach ($f in $files) { if (-not (Test-Path $f)) { throw "Fichier manquant : $f" } }
+          gh release create "v$v" @files --target "$env:GITHUB_SHA" --title "RepoLaunch v$v" --notes "Installateur Windows de RepoLaunch $v. Les RepoLaunch déjà installés proposent la mise à jour par le bouton « Mettre à jour RepoLaunch »."

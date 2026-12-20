@@ -13,3 +13,10 @@ déclencheur du workflow, n'a jamais pu être poussé).
 - **Godot** : versions téléchargées par RepoLaunch et projets concernés (Runic 4.7.2) ; géré par RepoLaunch, sans bouton.
 - Maven n'est pas listé : FeuVert/VigieScripts le téléchargent eux-mêmes (`scripts/mvn.mjs`). Docker Compose accompagne Docker Desktop.
   Les navigateurs de Playwright (Voxtrait) s'installent par projet.
+
+## Suite : première publication en échec (v0.8.4)
+`electron-builder --publish always` envoie l'installateur et son `.blockmap` en parallèle : les deux requêtes ont voulu créer la
+Release, l'une a réussi (avec le seul `.blockmap`), l'autre a reçu « 422 Published releases must have a valid tag ». La Release
+v0.8.4 est donc **incomplète** (sans `.exe` ni `latest.yml`) et doit être supprimée sur GitHub (avec son tag).
+Correctif (v0.8.5) : le workflow compile avec `npm run dist` puis publie par un seul `gh release create` qui envoie les trois
+fichiers ; si une Release existe sans `latest.yml`, il échoue en le disant, au lieu de l'ignorer.

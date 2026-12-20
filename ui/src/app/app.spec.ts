@@ -342,4 +342,30 @@ describe('App', () => {
     expect(calls).toBe(1);
     expect(el.querySelector('.toast.error')!.textContent).toContain('Aucune version plus récente');
   });
+
+  it('panneau Outils : Java et Godot (géré par RepoLaunch, sans bouton de mise à jour)', async () => {
+    const { el, fixture } = await render();
+    el.querySelector<HTMLButtonElement>('[data-testid="open-tools"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+    const java = el.querySelector('[data-testid="tool-java"]')!;
+    expect(java.textContent).toContain('FeuVert');
+    expect(java.querySelector('[data-testid="update-java"]')).not.toBeNull();
+    const godot = el.querySelector('[data-testid="tool-godot"]')!;
+    expect(godot.textContent).toContain('Géré par RepoLaunch');
+    expect(godot.textContent).toContain('Runic');
+    expect(godot.querySelector('[data-testid="update-godot"]')).toBeNull();
+  });
+
+  it('pas de bouton de mise à jour tant que la version n’est pas publiée dans les Releases', async () => {
+    const { el, fixture, store } = await render();
+    store.projects.update((l) =>
+      l.map((p) => (p.selfUpdate ? { ...p, selfUpdate: { ...p.selfUpdate, installable: false } } : p)),
+    );
+    store.select('Prim-Spowa/RepoLaunch');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="update-self"]')).toBeNull();
+    expect(el.querySelector('[data-testid="update-self-detail"]')).toBeNull();
+    expect(el.querySelector('[data-testid="self-not-published"]')!.textContent).toContain('pas encore publiée');
+  });
 });

@@ -58,9 +58,9 @@ export class AppStore {
   /** Texte de la barre de recherche (US-09). */
   /** Mise à jour de RepoLaunch en cours (US-51), null au repos. */
   readonly selfUpdate = signal<SelfUpdateEvent | null>(null);
-  /** Version disponible si RepoLaunch est en retard sur GitHub. */
+  /** Version que le bouton peut installer : une Release GitHub plus récente existe. */
   readonly selfBehind = computed(() => {
-    const u = this.projects().find((p) => p.selfUpdate?.state === 'behind')?.selfUpdate;
+    const u = this.projects().find((p) => p.selfUpdate?.state === 'behind' && p.selfUpdate.installable)?.selfUpdate;
     return u ? (u.latest ?? null) : null;
   });
   readonly selfUpdating = computed(() => {

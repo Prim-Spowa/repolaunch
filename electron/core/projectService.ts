@@ -9,6 +9,8 @@ import type { GitHubClient } from './github/githubClient';
 import { sameRepoUrl, type GitRunner } from './git/gitRunner';
 import { isSelfProject, isSelfRepoName } from './selfGuard';
 import { loadProjectContext } from './recipes/context';
+import { godotVersion } from './recipes/godotRecipe';
+import { detectJava } from './tools/projectTools';
 import { classifyFiles, classifyMetadata, mergeKinds } from './recipes/kinds';
 import type { PackageJson } from './recipes/types';
 import { detectedTypeLabel, resolvePlan } from './recipes/registry';
@@ -25,7 +27,7 @@ export interface Notifier {
 }
 
 export interface ProjectServiceDeps {
-  github: Pick<GitHubClient, 'listRepos'> & Partial<Pick<GitHubClient, 'listRootNames' | 'getFileText'>>;
+  github: Pick<GitHubClient, 'listRepos'> & Partial<Pick<GitHubClient, 'listRootNames' | 'getFileText' | 'getLatestReleaseTag'>>;
   /** Version de l'application en cours d'exécution (package.json), pour la vérification de RepoLaunch (US-48). */
   appVersion?: string;
   /** Pousse la liste à l'interface quand elle change en arrière-plan (types détectés, version de RepoLaunch). */
@@ -205,12 +207,21 @@ export class ProjectService {
       const text = await getFileText(repo.id, 'package.json', repo.defaultBranch);
       const latest = text ? (JSON.parse(text) as PackageJson & { version?: string }).version : undefined;
       if (!latest || !semver.valid(latest) || !semver.valid(installed)) {
-        return { ...base, latest: latest ?? null, state: 'unknown', error: 'Version de RepoLaunch introuvable sur GitHub.' };
+        return { ...base, latest: latest ?? null, state: 'unknown', installable: false, error: 'Version de RepoLaunch introuvable sur GitHub.' };
       }
+      // Le bouton télécharge une Release : sans Release plus récente que la version installée, il ne peut rien installer.
+      let release: string | null = null;
+      try {
+        const tag = (await this.d.github.getLatestReleaseTag?.(repo.id)) ?? null;
+        release = tag && semver.valid(semver.coerce(tag)) ? semver.coerce(tag)!.version : null;
+      } catch {
+        release = null;
+      }
+      const installable = release !== null && semver.gt(release, installed);
       const cmp = semver.compare(latest, installed);
-      return { ...base, latest, state: cmp > 0 ? 'behind' : cmp < 0 ? 'ahead' : 'upToDate' };
+      return { ...base, latest, state: cmp > 0 ? 'behind' : cmp < 0 ? 'ahead' : 'upToDate', installable };
     } catch (err) {
-      return { ...base, latest: null, state: 'unknown', error: err instanceof Error ? err.message : String(err) };
+      return { ...base, latest: null, state: 'unknown', installable: false, error: err instanceof Error ? err.message : String(err) };
     }
   }
 
@@ -497,6 +508,21 @@ export class ProjectService {
         prerequisites = resolvePlan(loadProjectContext(join(p.localPath, p.workdir), p.name), states[p.id]?.custom).prerequisites;
       } catch {
         prerequisites = [];
+      }
+      // Java (JDK) pour les projets Maven/Gradle, Godot pour les jeux Godot : hors des recettes Node, mais utilisés au lancement.
+      try {
+        const root = join(p.localPath, p.workdir);
+        const java = detectJava(p.localPath) ?? detectJava(root);
+        if (java && !prerequisites.some((r) => r.id === 'java')) {
+          prerequisites = [...prerequisites, { id: 'java', ...(java.range ? { range: java.range } : {}), reason: 'Compiler et lancer le backend Java.' }];
+        }
+        const ctx = loadProjectContext(root, p.name);
+        if (ctx.exists('project.godot')) {
+          const wanted = godotVersion(ctx);
+          prerequisites = [...prerequisites, { id: 'godot', ...(wanted ? { range: wanted } : {}), reason: 'Lancer le jeu.' }];
+        }
+      } catch {
+        /* détection facultative : le panneau reste utilisable sans ces outils */
       }
       // Git sert à tous les projets clonés (vérification, mise à jour), même non supportés.
       if (!prerequisites.some((r) => r.id === 'git')) prerequisites = [{ id: 'git', reason: 'Vérifier et mettre à jour le projet.' }, ...prerequisites];

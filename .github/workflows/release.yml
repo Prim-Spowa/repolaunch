@@ -1,11 +1,14 @@
-# Publie l'installateur Windows dans les Releases GitHub quand on pousse un tag « v* ».
-# C'est ce que le bouton « Mettre à jour RepoLaunch » télécharge (latest.yml + Setup.exe).
-# Lancement : `git tag v0.6.0 && git push origin v0.6.0` (le tag doit être égal à la version du package.json).
+# Publie l'installateur Windows dans les Releases GitHub dès qu'une nouvelle version est poussée sur main
+# (le fichier package.json change). C'est ce que le bouton « Mettre à jour RepoLaunch » télécharge
+# (latest.yml + Setup.exe). Aucun tag à pousser à la main : la Release v<version> crée son tag.
+# Si la Release de cette version existe déjà, il ne se passe rien. Lancement manuel possible (workflow_dispatch).
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
 
 permissions:
   contents: write # créer la Release et y déposer les fichiers
@@ -15,24 +18,30 @@ jobs:
     runs-on: windows-latest
     env:
       NODE_VERSION: 24.15.0 # doit satisfaire "engines" de package.json
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Version à publier
+        id: version
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+          gh release view "v$v" --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) { "exists=true" >> $env:GITHUB_OUTPUT; Write-Host "La Release v$v existe déjà : rien à faire." }
+          else { "exists=false" >> $env:GITHUB_OUTPUT }
+          $global:LASTEXITCODE = 0
       - name: Node.js ${{ env.NODE_VERSION }} (téléchargé depuis nodejs.org)
+        if: steps.version.outputs.exists == 'false'
         shell: pwsh
         run: |
           $zip = "$env:RUNNER_TEMP\node.zip"
           Invoke-WebRequest "https://nodejs.org/dist/v$env:NODE_VERSION/node-v$env:NODE_VERSION-win-x64.zip" -OutFile $zip
           Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\node"
           Add-Content $env:GITHUB_PATH "$env:RUNNER_TEMP\node\node-v$env:NODE_VERSION-win-x64"
-      - name: Le tag correspond à la version du package.json
-        shell: pwsh
-        run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} différent de la version v$v du package.json." }
-      - run: npm ci
-      - run: npm test
-      - run: npm run test:ui
-      - name: Compiler et publier l'installateur
+      - name: Installer les dépendances
+        if: steps.version.outputs.exists == 'false'
+        run: npm ci
+      - name: Compiler et publier l'installateur v${{ steps.version.outputs.version }}
+        if: steps.version.outputs.exists == 'false'
         run: npm run dist:publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

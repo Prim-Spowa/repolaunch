@@ -51,6 +51,8 @@ export interface SelfUpdateInfo {
   /** Version du package.json de la branche par défaut sur GitHub ; null si indéterminée. */
   latest: string | null;
   state: 'upToDate' | 'behind' | 'ahead' | 'unknown';
+  /** Vrai si une Release GitHub plus récente que la version installée existe : seule celle-ci peut être installée par le bouton. */
+  installable: boolean;
   checkedAt: string;
   /** Message si GitHub n'a pas pu être interrogé. */
   error?: string;
@@ -134,18 +136,22 @@ export interface PrereqRequirement {
   reason: string;
 }
 
-export type PrereqId = 'git' | 'node' | 'docker';
+export type PrereqId = 'git' | 'node' | 'docker' | 'java';
 
 /** Outils affichés dans le panneau Outils (US-45). */
-export type ToolId = PrereqId | 'vscode';
+export type ToolId = PrereqId | 'vscode' | 'godot';
 
 export interface ToolInfo {
   id: ToolId;
   label: string;
   installed: boolean;
   version: string | null;
-  /** Complément : version de npm pour Node.js, chemin de VS Code. */
+  /** Complément : version de npm pour Node.js, chemin de VS Code, versions de Godot téléchargées. */
   details: string | null;
+  /** Vrai si le bouton Installer/Mettre à jour (winget) s'applique ; faux pour les outils gérés autrement (Godot). */
+  updatable: boolean;
+  /** Explication affichée quand l'outil n'est pas mis à jour par winget. */
+  note: string | null;
   /** Version proposée par winget, si une mise à jour existe. */
   available: string | null;
   /** Faux si winget est absent : la disponibilité d'une mise à jour est alors inconnue. */

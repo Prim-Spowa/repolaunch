@@ -109,6 +109,14 @@ export class GitHubClient {
     return res ? await res.text() : null;
   }
 
+  /** Étiquette de la dernière Release publiée (ex. « v0.8.3 ») ; null s'il n'y en a aucune. */
+  async getLatestReleaseTag(repoId: string): Promise<string | null> {
+    const res = await this.getOrNull(`${API}/repos/${safeRepoId(repoId)}/releases/latest`);
+    if (!res) return null;
+    const tag = ((await res.json()) as { tag_name?: unknown }).tag_name;
+    return typeof tag === 'string' ? tag : null;
+  }
+
   private async get(url: string): Promise<Response> {
     const res = await this.getOrNull(url);
     if (!res) throw new AppError('GITHUB_API', 'Erreur GitHub (HTTP 404).');

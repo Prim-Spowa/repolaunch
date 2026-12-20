@@ -18,6 +18,9 @@ export interface SelfUpdaterDeps {
   emit(event: SelfUpdateEvent): void;
 }
 
+const NO_RELEASE =
+  "La nouvelle version n'est pas encore publiée dans les Releases GitHub de RepoLaunch (le workflow « Release » la publie quelques minutes après la mise en ligne de la version).";
+
 /**
  * Mise à jour de RepoLaunch par un bouton (US-51) : télécharge la dernière version publiée sur
  * GitHub (Releases), puis ferme l'application, installe et relance.
@@ -41,10 +44,12 @@ export class SelfUpdater {
       try {
         found = await this.d.engine.checkForUpdates();
       } catch (err) {
+        // Dépôt sans Release (ou sans latest.yml) : ce n'est pas une panne réseau.
+        if (/no published versions|latest\.yml|cannot find|HttpError: 404/i.test(errText(err))) throw new AppError('NOT_FOUND', NO_RELEASE);
         throw new AppError('NETWORK', `Impossible de chercher la mise à jour : ${errText(err)}`);
       }
       if (!found || found.updateInfo.version === this.d.currentVersion) {
-        throw new AppError('NOT_FOUND', "Aucune version plus récente n'est publiée dans les Releases GitHub de RepoLaunch.");
+        throw new AppError('NOT_FOUND', NO_RELEASE);
       }
       this.d.emit({ state: 'downloading', percent: 0, version: found.updateInfo.version });
       try {

@@ -88,7 +88,9 @@ describe('ToolsService', () => {
     expect(tools.map((t) => [t.id, t.installed, t.version, t.available])).toEqual([
       ['git', true, '2.51.0', null],
       ['node', true, '24.11.1', '24.12.0'],
+      ['java', false, null, null],
       ['docker', false, null, null],
+      ['godot', false, null, null],
       ['vscode', false, null, null],
     ]);
     const node = tools[1]!;
@@ -98,8 +100,8 @@ describe('ToolsService', () => {
       { projectId: 'p/Vieux', name: 'Vieux', range: '^22', running: false, compatible: false },
     ]);
     expect(tools[0]!.impacted.map((p) => p.name)).toEqual(['Voxtrait', 'Vieux']);
-    expect(tools[2]!.impacted.map((p) => p.name)).toEqual(['Voxtrait']);
-    expect(tools[2]!.installCommand).toBe('winget install --id Docker.DockerDesktop -e');
+    expect(tools[3]!.impacted.map((p) => p.name)).toEqual(['Voxtrait']);
+    expect(tools[3]!.installCommand).toBe('winget install --id Docker.DockerDesktop -e');
     expect(node.installCommand).toBe('winget upgrade --id OpenJS.NodeJS.LTS -e');
   });
 
@@ -128,5 +130,47 @@ describe('ToolsService', () => {
     });
     const tools = await svc.list();
     expect(tools.every((t) => !t.updateKnown)).toBe(true);
+  });
+});
+
+describe('ToolsService : Java et Godot', () => {
+  function build(projects: ProjectRequirements[], godot: string[] = []) {
+    const wingetInstall = vi.fn(async () => undefined);
+    const svc = new ToolsService({
+      exec: { run: async (file, args) => (file === 'winget' ? { code: 0, stdout: '', stderr: '' } : { code: 1, stdout: '', stderr: String(args) }) },
+      prereqs: { env: () => ({}), check: async (r) => status(r.id, r.id === 'java' ? '21.0.5' : null), wingetInstall },
+      projects: async () => projects,
+      findVsCode: () => null,
+      godotVersions: async () => godot,
+      platform: 'win32',
+    });
+    return { svc, wingetInstall };
+  }
+  const feuvert: ProjectRequirements = { id: 'p/FeuVert', name: 'FeuVert', running: false, prerequisites: [{ id: 'java', range: '>=21', reason: '' }] };
+  const runic: ProjectRequirements = { id: 'p/Runic', name: 'Runic', running: false, prerequisites: [{ id: 'godot', range: '4.7.2', reason: '' }] };
+
+  it('Java : version installée, projets concernés et mise à jour par winget (Temurin 21)', async () => {
+    const { svc, wingetInstall } = build([feuvert]);
+    const java = (await svc.list()).find((t) => t.id === 'java')!;
+    expect(java).toMatchObject({ installed: true, version: '21.0.5', updatable: true, installCommand: 'winget upgrade --id EclipseAdoptium.Temurin.21.JDK -e' });
+    expect(java.impacted).toEqual([{ projectId: 'p/FeuVert', name: 'FeuVert', range: '>=21', running: false, compatible: null }]);
+    await svc.update('java');
+    expect(wingetInstall).toHaveBeenCalledWith('EclipseAdoptium.Temurin.21.JDK', 'Java (JDK 21)', expect.any(String), true);
+  });
+
+  it('Godot : versions téléchargées par RepoLaunch, sans mise à jour winget', async () => {
+    const { svc, wingetInstall } = build([runic], ['4.6.1-stable', '4.7.2-stable', '4.7-stable.tmp']);
+    const godot = (await svc.list()).find((t) => t.id === 'godot')!;
+    expect(godot).toMatchObject({ installed: true, version: '4.7.2', updatable: false, installCommand: '', updateKnown: false });
+    expect(godot.details).toBe('Versions téléchargées : 4.7.2, 4.6.1');
+    expect(godot.note).toContain('RepoLaunch télécharge');
+    expect(godot.impacted.map((p) => [p.name, p.range])).toEqual([['Runic', '4.7.2']]);
+    await expect(svc.update('godot')).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+    expect(wingetInstall).not.toHaveBeenCalled();
+  });
+
+  it('Godot jamais téléchargé : non installé', async () => {
+    const { svc } = build([runic]);
+    expect((await svc.list()).find((t) => t.id === 'godot')).toMatchObject({ installed: false, version: null });
   });
 });

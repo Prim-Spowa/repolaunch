@@ -524,11 +524,11 @@ describe('filtre par type (US-47)', () => {
 
 describe('RepoLaunch est-il à jour ? (US-48)', () => {
   const pkg = (version: string) => JSON.stringify({ name: 'repolaunch', version });
-  async function self(installed: string, remote: () => Promise<string | null>) {
+  async function self(installed: string, remote: () => Promise<string | null>, release: () => Promise<string | null> = async () => null) {
     const emitted: unknown[] = [];
     const ctx = await service([repo('RepoLaunch'), repo('Autre')], true, {
       appVersion: installed,
-      github: { getFileText: async () => remote() },
+      github: { getFileText: async () => remote(), getLatestReleaseTag: async () => release() },
       emitProjects: (l) => void emitted.push(l),
     });
     return { ...ctx, emitted };
@@ -565,5 +565,53 @@ describe('RepoLaunch est-il à jour ? (US-48)', () => {
     const c = await self('0.3.0', async () => null);
     await c.svc.checkAll();
     expect((await selfOf(c.svc))!.state).toBe('unknown');
+  });
+});
+
+describe('RepoLaunch : version installable (Releases)', () => {
+  const pkg = (v: string) => JSON.stringify({ name: 'repolaunch', version: v });
+  const selfOf = async (svc: ProjectService) => (await svc.list()).find((p) => p.name === 'RepoLaunch')!.selfUpdate;
+  async function run(installed: string, pkgVersion: string, release: () => Promise<string | null>) {
+    const ctx = await service([repo('RepoLaunch')], true, {
+      appVersion: installed,
+      github: { getFileText: async () => pkg(pkgVersion), getLatestReleaseTag: release },
+    });
+    await ctx.svc.checkAll();
+    return selfOf(ctx.svc);
+  }
+
+  it('en retard mais sans Release : non installable (le bouton n’apparaît pas)', async () => {
+    expect(await run('0.8.2', '0.8.3', async () => null)).toMatchObject({ state: 'behind', installable: false });
+    expect(await run('0.8.2', '0.8.3', async () => 'v0.8.2')).toMatchObject({ state: 'behind', installable: false });
+    expect(await run('0.8.2', '0.8.3', async () => {
+      throw new Error('réseau');
+    })).toMatchObject({ state: 'behind', installable: false });
+  });
+
+  it('en retard avec une Release plus récente : installable', async () => {
+    expect(await run('0.8.2', '0.8.3', async () => 'v0.8.3')).toMatchObject({ state: 'behind', installable: true });
+  });
+
+  it('à jour : rien à installer', async () => {
+    expect(await run('0.8.3', '0.8.3', async () => 'v0.8.3')).toMatchObject({ state: 'upToDate', installable: false });
+  });
+});
+
+describe('requirements() : Java et Godot (panneau Outils)', () => {
+  it('ajoute Java pour un backend Maven et Godot pour un jeu Godot, en plus de Git', async () => {
+    const { svc, root } = await service([repo('Back'), repo('Jeu'), repo('Simple')]);
+    await cloned(root, 'Back');
+    await mkdir(join(root, 'projets', 'Back', 'backend'), { recursive: true });
+    await writeFile(join(root, 'projets', 'Back', 'package.json'), JSON.stringify({ name: 'b', scripts: { start: 'x' } }));
+    await writeFile(join(root, 'projets', 'Back', 'backend', 'pom.xml'), '<java.version>21</java.version>');
+    await cloned(root, 'Jeu');
+    await writeFile(join(root, 'projets', 'Jeu', 'project.godot'), 'config/features=PackedStringArray("4.7", "Forward Plus")');
+    await writeFile(join(root, 'projets', 'Jeu', '.godot-version'), '4.7.2');
+    await cloned(root, 'Simple');
+    await writeFile(join(root, 'projets', 'Simple', 'package.json'), JSON.stringify({ name: 's' }));
+    const byName = Object.fromEntries((await svc.requirements()).map((r) => [r.name, r.prerequisites.map((p) => `${p.id}${p.range ? ' ' + p.range : ''}`)]));
+    expect(byName['Back']).toContain('java >=21');
+    expect(byName['Jeu']).toContain('godot 4.7.2');
+    expect(byName['Simple']!.some((p) => p.startsWith('java') || p.startsWith('godot'))).toBe(false);
   });
 });

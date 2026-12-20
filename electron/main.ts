@@ -3,6 +3,7 @@
  * cœur et enregistrement de l'IPC. La logique métier est dans `core/` (testée sans Electron).
  */
 import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { join, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BrowserWindow, app, dialog, ipcMain, net, protocol, session } from 'electron';
@@ -224,6 +225,7 @@ function bootstrap(): void {
     prereqs,
     projects: () => projectService.requirements(),
     findVsCode: () => findVsCode(prereqs.env()),
+    godotVersions: () => readdir(join(userData, 'godot')).catch(() => [] as string[]),
   });
 
   const selfUpdater = new SelfUpdater({

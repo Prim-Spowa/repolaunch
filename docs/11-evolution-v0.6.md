@@ -21,9 +21,10 @@ Alors la nouvelle version est téléchargée (progression en %), installée sans
 
 ## Publier une version (à faire à chaque livraison)
 1. Augmenter `version` dans `package.json`, commit, push sur `main`.
-2. `git tag v0.6.0 && git push origin v0.6.0` → le workflow **Release** (`.github/workflows/release.yml`) compile sur Windows,
-   lance les tests et publie `RepoLaunch-Setup-0.6.0.exe`, son `.blockmap` et `latest.yml` dans une Release.
-3. Les RepoLaunch installés en ≥ 0.6.0 proposent alors la mise à jour. (Alternative locale : `npm run dist:publish` avec `GH_TOKEN`.)
+2. Le workflow **Release** (`.github/workflows/release.yml`) se lance tout seul quand `package.json` change : il compile sur Windows
+   et publie `RepoLaunch-Setup-x.y.z.exe`, son `.blockmap` et `latest.yml` dans la Release `vx.y.z` (le tag est créé avec elle).
+   Il ne fait rien si cette Release existe déjà. (Alternative locale : `npm run dist:publish` avec `GH_TOKEN`.)
+3. Les RepoLaunch installés en ≥ 0.6.0 proposent alors la mise à jour : le bouton n'apparaît qu'une fois la Release publiée (v0.8.4).
 
 ## Limites connues
 - **Non vérifiable en dehors de Windows** : le build vérifie que `electron-updater` est embarqué et que `app-update.yml`

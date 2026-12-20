@@ -32,7 +32,7 @@ import { AppStore } from './core/app-store';
                 @if (t.installed) {
                   <span class="mono small">{{ t.version }}</span>
                 }
-                @if (t.details && t.id === 'node') {
+                @if (t.details && (t.id === 'node' || t.id === 'godot')) {
                   <span class="muted small">· {{ t.details }}</span>
                 }
                 <span class="spacer"></span>
@@ -41,6 +41,8 @@ import { AppStore } from './core/app-store';
 
               @if (t.id === 'vscode') {
                 <p class="muted small">Utilisé par le bouton « VS Code » des projets.</p>
+              } @else if (t.note && t.impacted.length === 0) {
+                <p class="muted small">{{ t.note }}</p>
               } @else if (t.impacted.length === 0) {
                 <p class="muted small">Aucun projet cloné n'en dépend pour l'instant.</p>
               } @else {
@@ -54,6 +56,10 @@ import { AppStore } from './core/app-store';
                     </span>
                   }
                 </p>
+              }
+
+              @if (t.note && t.impacted.length > 0) {
+                <p class="muted small">{{ t.note }}</p>
               }
 
               @if (confirming() === t.id) {
@@ -99,19 +105,21 @@ export class ToolsPanel {
   protected readonly confirming = signal<ToolId | null>(null);
 
   protected statusLabel(t: ToolInfo): string {
+    if (!t.updatable) return t.installed ? 'Géré par RepoLaunch' : 'Pas encore téléchargé';
     if (!t.installed) return 'Non installé';
     if (t.available) return `Mise à jour : ${t.available}`;
     return t.updateKnown ? 'À jour' : 'Mise à jour : inconnue';
   }
 
   protected tone(t: ToolInfo): string {
+    if (!t.updatable) return t.installed ? 'ok' : 'muted';
     if (!t.installed) return t.impacted.length ? 'danger' : 'muted';
     if (t.available) return 'warn';
     return t.updateKnown ? 'ok' : 'muted';
   }
 
   protected canAct(t: ToolInfo): boolean {
-    return !t.installed || !!t.available;
+    return t.updatable && (!t.installed || !!t.available);
   }
 
   protected incompatible(t: ToolInfo): string[] {

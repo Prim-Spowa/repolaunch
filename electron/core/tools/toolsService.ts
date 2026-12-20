@@ -1,5 +1,5 @@
 import semver from 'semver';
-import type { PrereqRequirement, ToolId, ToolInfo } from '../../../shared/types';
+import type { PrereqId, ToolId, ToolInfo } from '../../../shared/types';
 import { AppError } from '../errors';
 import type { CommandExecutor } from '../exec';
 import { PREREQS, parseVersion, type PrereqService } from '../prereqs/prereqs';
@@ -10,23 +10,39 @@ export interface ProjectRequirements {
   id: string;
   name: string;
   running: boolean;
-  prerequisites: PrereqRequirement[];
+  prerequisites: ToolRequirement[];
+}
+
+/** Besoin d'un projet : un prérequis de lancement (Git, Node…) ou un outil que RepoLaunch gère (Godot, Java). */
+export interface ToolRequirement {
+  id: ToolId;
+  range?: string;
+  reason: string;
 }
 
 interface ToolDef {
   label: string;
-  wingetId: string;
+  /** Identifiant winget ; null pour un outil qui n'est pas mis à jour par winget (Godot). */
+  wingetId: string | null;
   manualUrl: string;
+  note?: string;
 }
 
 export const TOOLS: Record<ToolId, ToolDef> = {
   git: { label: PREREQS.git.label, wingetId: PREREQS.git.wingetId, manualUrl: PREREQS.git.manualUrl },
   node: { label: 'Node.js', wingetId: PREREQS.node.wingetId, manualUrl: PREREQS.node.manualUrl },
+  java: { label: PREREQS.java.label, wingetId: PREREQS.java.wingetId, manualUrl: PREREQS.java.manualUrl },
   docker: { label: PREREQS.docker.label, wingetId: PREREQS.docker.wingetId, manualUrl: PREREQS.docker.manualUrl },
   vscode: { label: 'VS Code', wingetId: 'Microsoft.VisualStudioCode', manualUrl: 'https://code.visualstudio.com/download' },
+  godot: {
+    label: 'Godot',
+    wingetId: null,
+    manualUrl: 'https://godotengine.org/download',
+    note: 'RepoLaunch télécharge lui-même la version exacte demandée par chaque projet (vérifiée par empreinte) : aucune mise à jour manuelle.',
+  },
 };
 
-const TOOL_ORDER: ToolId[] = ['git', 'node', 'docker', 'vscode'];
+const TOOL_ORDER: ToolId[] = ['git', 'node', 'java', 'docker', 'godot', 'vscode'];
 
 export interface WingetEntry {
   version: string | null;
@@ -71,6 +87,8 @@ export interface ToolsDeps {
   prereqs: Pick<PrereqService, 'check' | 'env' | 'wingetInstall'>;
   projects(): Promise<ProjectRequirements[]>;
   findVsCode(): string | null;
+  /** Étiquettes des versions de Godot déjà téléchargées par RepoLaunch (ex. « 4.7.2-stable »). */
+  godotVersions?(): Promise<string[]>;
   platform?: NodeJS.Platform;
 }
 
@@ -90,6 +108,7 @@ export class ToolsService {
   async update(id: ToolId): Promise<ToolInfo[]> {
     const def = TOOLS[id];
     if (!def) throw new AppError('INVALID_INPUT', 'Outil inconnu.');
+    if (!def.wingetId) throw new AppError('UNSUPPORTED', def.note ?? `${def.label} n'est pas mis à jour par winget.`);
     const projects = await this.d.projects();
     const busy = impactedBy(id, projects).filter((p) => p.running);
     if (busy.length > 0) {
@@ -105,7 +124,7 @@ export class ToolsService {
 
   private async inspect(id: ToolId, projects: ProjectRequirements[]): Promise<ToolInfo> {
     const def = TOOLS[id];
-    const [local, winget] = await Promise.all([this.localVersion(id), this.wingetEntry(def.wingetId)]);
+    const [local, winget] = await Promise.all([this.localVersion(id), def.wingetId ? this.wingetEntry(def.wingetId) : null]);
     const version = local.version ?? winget?.version ?? null;
     const available = winget?.available ?? null;
     return {
@@ -116,8 +135,10 @@ export class ToolsService {
       details: local.details,
       available,
       updateKnown: winget !== null,
+      updatable: def.wingetId !== null,
+      note: def.note ?? null,
       manualUrl: def.manualUrl,
-      installCommand: `winget ${local.version ? 'upgrade' : 'install'} --id ${def.wingetId} -e`,
+      installCommand: def.wingetId ? `winget ${local.version ? 'upgrade' : 'install'} --id ${def.wingetId} -e` : '',
       impacted: impactedBy(id, projects).map((p) => {
         const range = p.prerequisites.find((r) => r.id === id)?.range ?? null;
         return { projectId: p.id, name: p.name, range, running: p.running, compatible: compatible(available, range ?? undefined) };
@@ -126,11 +147,19 @@ export class ToolsService {
   }
 
   private async localVersion(id: ToolId): Promise<{ version: string | null; details: string | null }> {
+    if (id === 'godot') {
+      const tags = (await this.d.godotVersions?.().catch(() => [] as string[])) ?? [];
+      const versions = tags
+        .map((t) => /^(\d+\.\d+(?:\.\d+)?)-stable$/.exec(t)?.[1])
+        .filter((v): v is string => !!v)
+        .sort((a, b) => semver.compare(semver.coerce(b)!, semver.coerce(a)!));
+      return { version: versions[0] ?? null, details: versions.length > 1 ? `Versions téléchargées : ${versions.join(', ')}` : null };
+    }
     if (id === 'vscode') {
       const exe = this.d.findVsCode();
       return { version: exe ? (vscodeVersion(exe) ?? 'installé') : null, details: exe };
     }
-    const status = await this.d.prereqs.check({ id, reason: '' });
+    const status = await this.d.prereqs.check({ id: id as PrereqId, reason: '' });
     if (id !== 'node' || !status.installed) return { version: status.version, details: null };
     // npm accompagne Node : on l'affiche en complément.
     const win = (this.d.platform ?? process.platform) === 'win32';

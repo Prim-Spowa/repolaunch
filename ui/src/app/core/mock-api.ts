@@ -55,7 +55,7 @@ export function createMockApi(): RepoLaunchApi {
     p('specreview', { kinds: ['cli'], description: 'Relecture de spécifications', cloned: true, localPath: 'C:\\y', detectedType: 'CLI Node', status: status(['diverged'], 1, 2) }),
     p('agentgate', { kinds: ['action'], description: 'GitHub Action de contrôle des agents' }),
     p('Portfolio', { kinds: ['web'], isPortfolio: true, cloned: true, localPath: 'D:\\Portfolio', detectedType: 'Web Node (Astro)', private: true, language: 'Astro', description: 'Portfolio personnel', pushedAt: '2026-08-24T16:04:32Z' }),
-    p('RepoLaunch', { description: 'Cette application', isSelf: true, kinds: ['web'], selfUpdate: { installed: '0.3.0', latest: '0.4.0', state: 'behind', checkedAt: new Date().toISOString() }, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
+    p('RepoLaunch', { description: 'Cette application', isSelf: true, kinds: ['web'], selfUpdate: { installed: '0.3.0', latest: '0.4.0', state: 'behind', installable: true, checkedAt: new Date().toISOString() }, cloned: true, localPath: 'D:\\RepoLaunch-v0.1.0\\repolaunch', detectedType: 'Web Node (Angular)', status: status(['upToDate']) }),
     p('PixTech', { language: 'C#', description: 'Jeu 2D Unity', pushedAt: '2022-04-06T20:54:20Z', cloned: true, localPath: 'C:\\z', detectedType: 'Unity 2020.3.32f1', status: status(['upToDate']) }),
   ];
   let auth: AuthState = { state: 'signedIn', login: 'Prim-Spowa', name: 'Ali Guicheri', avatarUrl: null };
@@ -86,19 +86,25 @@ export function createMockApi(): RepoLaunchApi {
     emit('self:update', { state: 'installing', version: '0.6.0' });
   };
   const tools: ToolInfo[] = [
-    { id: 'git', label: 'Git', installed: true, version: '2.51.0', details: null, available: null, updateKnown: true, manualUrl: 'https://git-scm.com', installCommand: 'winget upgrade --id Git.Git -e', impacted: [
+    { id: 'git', label: 'Git', installed: true, version: '2.51.0', details: null, updatable: true, note: null, available: null, updateKnown: true, manualUrl: 'https://git-scm.com', installCommand: 'winget upgrade --id Git.Git -e', impacted: [
       { projectId: 'Prim-Spowa/Voxtrait', name: 'Voxtrait', range: null, running: true, compatible: null },
       { projectId: 'Prim-Spowa/mcp-gen', name: 'mcp-gen', range: null, running: false, compatible: null },
       { projectId: 'Prim-Spowa/FlakeRadar', name: 'FlakeRadar', range: null, running: false, compatible: null },
     ] },
-    { id: 'node', label: 'Node.js', installed: true, version: '24.11.1', details: 'npm 11.6.2', available: '24.12.0', updateKnown: true, manualUrl: 'https://nodejs.org', installCommand: 'winget upgrade --id OpenJS.NodeJS.LTS -e', impacted: [
+    { id: 'node', label: 'Node.js', installed: true, version: '24.11.1', details: 'npm 11.6.2', updatable: true, note: null, available: '24.12.0', updateKnown: true, manualUrl: 'https://nodejs.org', installCommand: 'winget upgrade --id OpenJS.NodeJS.LTS -e', impacted: [
       { projectId: 'Prim-Spowa/mcp-gen', name: 'mcp-gen', range: '>=20', running: false, compatible: true },
       { projectId: 'Prim-Spowa/FlakeRadar', name: 'FlakeRadar', range: '^22', running: false, compatible: false },
     ] },
-    { id: 'docker', label: 'Docker Desktop', installed: false, version: null, details: null, available: null, updateKnown: true, manualUrl: 'https://docs.docker.com', installCommand: 'winget install --id Docker.DockerDesktop -e', impacted: [
+    { id: 'java', label: 'Java (JDK 21)', installed: true, version: '21.0.5', details: null, updatable: true, note: null, available: '21.0.9', updateKnown: true, manualUrl: 'https://adoptium.net', installCommand: 'winget upgrade --id EclipseAdoptium.Temurin.21.JDK -e', impacted: [
+      { projectId: 'Prim-Spowa/FeuVert', name: 'FeuVert', range: '>=21', running: false, compatible: true },
+    ] },
+    { id: 'godot', label: 'Godot', installed: true, version: '4.7.2', details: null, updatable: false, note: 'RepoLaunch télécharge lui-même la version exacte demandée par chaque projet.', available: null, updateKnown: false, manualUrl: 'https://godotengine.org/download', installCommand: '', impacted: [
+      { projectId: 'Prim-Spowa/Runic', name: 'Runic', range: '4.7.2', running: false, compatible: null },
+    ] },
+    { id: 'docker', label: 'Docker Desktop', installed: false, version: null, details: null, updatable: true, note: null, available: null, updateKnown: true, manualUrl: 'https://docs.docker.com', installCommand: 'winget install --id Docker.DockerDesktop -e', impacted: [
       { projectId: 'Prim-Spowa/Voxtrait', name: 'Voxtrait', range: null, running: true, compatible: null },
     ] },
-    { id: 'vscode', label: 'VS Code', installed: true, version: '1.106.2', details: null, available: null, updateKnown: true, manualUrl: 'https://code.visualstudio.com', installCommand: 'winget upgrade --id Microsoft.VisualStudioCode -e', impacted: [] },
+    { id: 'vscode', label: 'VS Code', installed: true, version: '1.106.2', details: null, updatable: true, note: null, available: null, updateKnown: true, manualUrl: 'https://code.visualstudio.com', installCommand: 'winget upgrade --id Microsoft.VisualStudioCode -e', impacted: [] },
   ];
   // Démos visuelles hors Electron : #connexion, #plan, #installation.
   const demo = typeof location !== 'undefined' ? location.hash : '';

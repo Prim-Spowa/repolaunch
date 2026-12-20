@@ -29,6 +29,13 @@ export const PREREQS: Record<PrereqId, PrereqDef> = {
     command: ['node', ['--version']],
     heavy: null,
   },
+  java: {
+    label: 'Java (JDK 21)',
+    wingetId: 'EclipseAdoptium.Temurin.21.JDK',
+    manualUrl: 'https://adoptium.net/temurin/releases/?version=21',
+    command: ['java', ['-version']], // affiche sa version sur stderr, lue par `check`
+    heavy: null,
+  },
   docker: {
     label: 'Docker Desktop',
     wingetId: 'Docker.DockerDesktop',

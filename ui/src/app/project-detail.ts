@@ -68,11 +68,15 @@ const STEP_ICON: Record<StepState, string> = { pending: '○', running: '◌', d
           @if (p.selfUpdate; as u) {
             <p class="small" data-testid="self-version">
               <span class="badge" [class]="'badge ' + selfUpdateTone(u)">{{ describeSelfUpdate(u) }}</span>
-              @if (u.state === 'behind') {
+              @if (u.state === 'behind' && u.installable) {
                 <button class="btn btn-sm btn-accent" data-testid="update-self-detail" [disabled]="store.selfUpdating()" (click)="store.updateSelf()">
                   ⬆ Mettre à jour vers {{ u.latest }}
                 </button>
                 <span class="muted">Fonctionne dans l'application installée ; l'application se relance toute seule.</span>
+              } @else if (u.state === 'behind') {
+                <span class="muted" data-testid="self-not-published">
+                  La version {{ u.latest }} n'est pas encore publiée dans les Releases GitHub : le bouton apparaîtra dès qu'elle le sera (quelques minutes après la mise en ligne).
+                </span>
               }
               @if (u.error) {
                 <span class="warn-text">{{ u.error }}</span>

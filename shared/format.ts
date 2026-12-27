@@ -113,7 +113,7 @@ export function selfUpdateTone(u: SelfUpdateInfo | null): 'ok' | 'warn' | 'dange
 
 /** Dépôts qui ont un logo embarqué dans l'application (`ui/public/logos/<nom en minuscules>.svg`). */
 export const LOGO_NAMES: ReadonlySet<string> = new Set([
-  'agentgate', 'claudios', 'crauto', 'feuvert', 'flakeradar', 'mcp-gen', 'portfolio', 'pratlas', 'repolaunch',
+  'agentgate', 'claudios', 'crauto', 'feuvert', 'flakeradar', 'mcp-gen', 'optic', 'portfolio', 'pratlas', 'repolaunch',
   'runic', 'secu-echo', 'skillbench', 'specreview', 'testpilot-local', 'tokenscope', 'vigiescripts', 'voxtrait',
 ]);
 
